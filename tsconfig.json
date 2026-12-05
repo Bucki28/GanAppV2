@@ -1,0 +1,2 @@
+{ "compilerOptions": { "strict": true, "noUncheckedIndexedAccess": true, "target": "es2022", "module": "nodenext",
+  "noEmit": true, "allowImportingTsExtensions": true }, "include": ["src"] }

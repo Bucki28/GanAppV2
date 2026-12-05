@@ -1,0 +1,253 @@
+import * as D from '../dominio.ts';
+import { supabase } from '../supabase.ts';
+import { comprimirArchivo } from '../comprimir_navegador.ts';
+import { crearEnlaces, filaFoto } from '../fotos.ts';
+import { db, meta, registrar, uuid, deshacerOp, TABLAS, type Fila } from './db.ts';
+import { armar, aCent, disponibles, gdpAnimal, type AnimalV, type Modelo } from './modelo.ts';
+import { sincronizar, pendientes, esRed, guardarFotoLocal } from './sync.ts';
+import { $, esc, nf, plata, kgs, hoy, num, hace } from './util.ts';
+import { C, finanzas, type Sesion } from './contexto.ts';
+import { compra, accionesLote } from './compra.ts';
+import { vender, ventas, venta } from './venta.ts';
+
+// ---------- utilidades ----------
+const ico = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = { inicio: ico('<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/>'), buscar: ico('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'),
+  lotes: ico('<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>'),
+  mas: ico('<path d="M5 7h14M5 12h14M5 17h14"/>'), vender: ico('<path d="M12 20V5"/><path d="M6 11l6-6 6 6"/>'), comprar: ico('<path d="M12 4v15"/><path d="M6 13l6 6 6-6"/>'), pesar: ico('<path d="M5 20h14l-2-11H7z"/><circle cx="12" cy="6" r="2.5"/>'),
+  foto: ico('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>') };
+
+let toastT: number;
+function toast(m: string, deshacer?: () => void | Promise<void>) {
+  const t = $('#toast'); t.hidden = false; t.innerHTML = `<span>${esc(m)}</span>${deshacer ? ' <button id="undo" class="sec" style="width:auto;margin:0 0 0 10px;min-height:36px">Deshacer</button>' : ''}`;
+  clearTimeout(toastT); toastT = window.setTimeout(() => (t.hidden = true), deshacer ? 9000 : 4500);
+  if (deshacer) $('#undo').onclick = async () => { t.hidden = true; await deshacer(); };
+}
+
+// ---------- estado ----------
+let S: Sesion | null = null, M: Modelo | null = null;
+let V: { p: string; id?: string; f: { numero: string; color: string; min: string; max: string; finca: string }; agotados: boolean; pesar: boolean } =
+  { p: 'inicio', f: { numero: '', color: '', min: '', max: '', finca: '' }, agotados: false, pesar: false };
+const puede = () => !!S && ['propietario', 'administrador', 'operario'].includes(S.rol);
+const enlaces = crearEnlaces(supabase as any);
+
+async function cargar(): Promise<Modelo> {
+  const g = (t: string) => db.table(t).toArray() as Promise<Fila[]>;
+  const [fincas, categorias, compras, detalles, animales, ventas, ventaDet, bajas, traslados, pesajes, fotos] = (await Promise.all(
+    ['fincas', 'categorias', 'compras_lote', 'compra_detalle_categoria', 'animales', 'ventas', 'venta_detalle', 'bajas', 'traslados', 'pesajes_control', 'fotos'].map(g))) as Fila[][] as [Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[]];
+  return (C.M = M = armar({ fincas, categorias, compras, detalles, animales, ventas, ventaDet, bajas, traslados, pesajes, fotos }));
+}
+const ir = (p: string, extra: Partial<typeof V> = {}) => { Object.assign(V, extra, { p }); void pintar(); scrollTo(0, 0); };
+
+C.ir = ir as any; C.toast = toast; C.pintar = () => pintar(); C.cargar = () => cargar(); C.subir = () => void sincronizar().then(refrescar);
+
+// ---------- ingreso ----------
+async function pantallaIngreso(msg = '') {
+  $('nav').innerHTML = '';
+  $('#vista').innerHTML = `<h1>Ganado en Finca</h1><p class="sub">Ingrese con su correo. La primera vez necesita señal.</p>
+  <form id="login" class="card"><label for="em">Correo</label><input id="em" type="email" autocomplete="username" required>
+  <label for="pw">Contraseña</label><input id="pw" type="password" autocomplete="current-password" required>
+  <div class="err" role="alert">${esc(msg)}</div><button class="pri" type="submit">Ingresar</button></form>`;
+  $<HTMLFormElement>('#login').onsubmit = async (e) => {
+    e.preventDefault(); const err = $('#login .err'); err.textContent = 'Ingresando…';
+    const { data, error } = await supabase.auth.signInWithPassword({ email: $<HTMLInputElement>('#em').value.trim(), password: $<HTMLInputElement>('#pw').value });
+    if (error || !data.user) { err.textContent = esRed(error) ? 'Sin señal: la primera vez necesita internet.' : 'Correo o contraseña incorrectos.'; return; }
+    const { data: mi, error: e2 } = await supabase.from('miembros').select('organizacion_id, rol, activo, organizaciones(nombre)').eq('user_id', data.user.id).eq('activo', true);
+    if (e2 || !mi?.length) { err.textContent = 'Su usuario no pertenece a ninguna ganadería. Pídale al propietario que lo agregue.'; await supabase.auth.signOut(); return; }
+    const m: any = mi[0];
+    C.S = S = { email: data.user.email ?? '', orgId: m.organizacion_id, orgNombre: m.organizaciones?.nombre ?? '', rol: m.rol, userId: data.user.id };
+    await meta.set('sesion', S); void navigator.storage?.persist?.();
+    await entrar(true);
+  };
+}
+
+async function entrar(primera: boolean) {
+  $('#vista').innerHTML = `<p class="sub">${primera ? 'Descargando los datos de la ganadería…' : 'Abriendo…'}</p>`;
+  if (primera) { const r = await sincronizar(); if (r.error || r.sinRed) { C.S = S = null; await meta.set('sesion', undefined); return pantallaIngreso(r.error ? 'No se pudieron descargar los datos: ' + r.error : 'Sin señal: la primera vez necesita internet.'); } }
+  await cargar(); ir('inicio');
+  if (!primera) void sincronizar().then(refrescar);
+}
+async function refrescar() { await cargar(); if (!document.activeElement || !(document.activeElement as HTMLElement).matches('input,textarea')) await pintar(); await actualizarBarra(); }
+
+// ---------- pintar ----------
+async function pintar() {
+  if (!S || !M) return;
+  const marca = ({ animal: 'buscar', lote: 'lotes', ventas: 'vender', venta: 'vender', compra: 'comprar' } as Record<string, string>)[V.p] ?? V.p;
+  const items: [string, string][] = [['inicio', 'Inicio'], ['buscar', 'Buscar'], ['lotes', 'Lotes'], ...(finanzas() ? [['vender', 'Vender'], ['comprar', 'Comprar']] as [string, string][] : []), ['mas', 'Más']];
+  $('nav').innerHTML = items.map(([p, t]) =>
+    `<button data-ir="${p}" class="${marca === p ? 'on' : ''}">${(I as any)[p] ?? ico('<circle cx="12" cy="12" r="4"/>')}<span>${t}</span></button>`).join('');
+  await (PANTALLAS[V.p] ?? PANTALLAS['inicio']!)();
+  await actualizarBarra();
+}
+async function actualizarBarra() {
+  const p = await pendientes(), b = $('#barra'); const sesionVencida = !(await supabase.auth.getSession().catch(() => ({ data: { session: null } }))).data.session;
+  const partes = [!navigator.onLine ? 'Sin señal' : '', p.total ? `${p.total} por subir` : '', p.conflictos ? `${p.conflictos} con problema` : '', sesionVencida && navigator.onLine ? 'Sesión vencida' : ''].filter(Boolean);
+  b.hidden = !partes.length; b.textContent = partes.join(' · '); b.dataset.t = p.conflictos || sesionVencida ? 'mal' : 'ok';
+}
+const dato = (t: string, v: string) => `<div class="card"><div class="sub">${t}</div><div class="big">${v}</div></div>`;
+const par = (t: string, v: string) => `<div class="par"><span>${t}</span><b>${v}</b></div>`;
+const fila = (a: AnimalV, u?: number) => `<button class="fila" data-a="${esc(a.id)}"><span class="arete">${esc(a.numero)}</span><span>${esc(a.color)} · ${esc(a.cat)}<br><span class="sub">${esc(a.lote)}${a.estado !== 'Disponible' ? ' · ' + a.estado : ''}</span></span><b class="n">${kgs(u ?? a.pesoIngreso)}</b></button>`;
+
+const PANTALLAS: Record<string, () => Promise<void> | void> = {
+  async inicio() {
+    const m = M!, p = await pendientes(), ult = await meta.get<string>('ultima_sync');
+    const conf = [...(await db._outbox.where('estado').equals('conflicto').toArray())];
+    $('#vista').innerHTML = `<p class="sub">${esc(S!.orgNombre)} · ${esc(S!.rol)}</p>
+    <div class="hero"><div class="sub">Cabezas en inventario</div><div class="num">${nf.format(m.cabezas)}</div><div class="sub">Valor ${plata(m.valor)}</div>
+      <div class="cats">${[...m.porCategoria].sort((a, b) => b[1] - a[1]).map(([c, n]) => `<span>${esc(c)} ${nf.format(n)}</span>`).join('')}</div></div>
+    <div class="tiles">${puede() ? `<button data-pesar>${I.pesar}Pesar</button>` : ''}${finanzas() ? `<button data-ir="vender">${I.vender}Vender</button><button data-ir="comprar">${I.comprar}Comprar</button>` : ''}<button data-ir="buscar">${I.buscar}Buscar</button><button data-ir="lotes">${I.lotes}Lotes</button></div>
+    ${m.datos.fincas.length > 1 ? `<h2>Por finca</h2>${m.datos.fincas.filter((f) => !f.deleted_at).map((f) => `<div class="par"><span>${esc(f.nombre)}</span><b>${nf.format(disponibles(m).filter((a) => a.fincaId === f.id).length)} con chapeta · ${nf.format(Math.max(0, m.sinChapetaPorFinca.get(f.id) ?? 0))} sin chapeta</b></div>`).join('')}` : ''}
+    ${conf.length ? `<div class="aviso">Hay ${conf.length} registro(s) que el servidor rechazó. Revíselos en Más.</div>` : ''}
+    <div class="card"><b>Sincronización</b><p class="sub">Última: ${hace(ult)} · ${p.total} por subir</p><button class="sec" data-sync>Sincronizar ahora</button></div>`;
+  },
+
+  async buscar() {
+    const m = M!, f = V.f, disp = disponibles(m);
+    const colores = [...disp.reduce((mp, a) => mp.set(a.color, (mp.get(a.color) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]).slice(0, 10).map((c) => c[0]);
+    const fincas = m.datos.fincas.filter((x) => !x.deleted_at);
+    $('#vista').innerHTML = `<h1>${V.pesar ? 'Pesar: busque el animal' : 'Buscar en la manga'}</h1>
+    <div class="dos"><div><label for="bn">Chapeta</label><input id="bn" value="${esc(f.numero)}" autocomplete="off" autocapitalize="off" placeholder="12-4"></div><div><label>&nbsp;</label><button type="button" data-q>? por letra ilegible</button></div></div>
+    <label>Color</label><div class="chips">${colores.map((c) => `<button type="button" data-col="${esc(c)}" class="${f.color.toLowerCase() === c.toLowerCase() ? 'on' : ''}">${esc(c)}</button>`).join('')}</div>
+    <div class="dos"><div><label for="bmin">Peso mín.</label><input id="bmin" inputmode="decimal" value="${esc(f.min)}"></div><div><label for="bmax">Peso máx.</label><input id="bmax" inputmode="decimal" value="${esc(f.max)}"></div></div>
+    ${fincas.length > 1 ? `<label for="bf">Finca</label><select id="bf"><option value="">Todas</option>${fincas.map((x) => `<option value="${esc(x.id)}" ${f.finca === x.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}
+    <div id="res"></div>`;
+    const res = () => {
+      const r = D.buscarAnimales(disp.map((a) => ({ ...a, fincaId: a.fincaId, estado: 'Disponible' })), { numero: f.numero, color: f.color || undefined, pesoMin: f.min ? num(f.min) : undefined, pesoMax: f.max ? num(f.max) : undefined, fincaId: f.finca || undefined });
+      $('#res').innerHTML = `<p class="sub">${r.length} coincidencia${r.length === 1 ? '' : 's'}${r.length > 60 ? ' (se muestran 60)' : ''}</p>` + r.slice(0, 60).map((a) => fila(a as unknown as AnimalV)).join('');
+    };
+    res();
+    const sync = () => { f.numero = $<HTMLInputElement>('#bn').value; f.min = $<HTMLInputElement>('#bmin').value; f.max = $<HTMLInputElement>('#bmax').value; f.finca = $<HTMLSelectElement | any>('#bf')?.value ?? ''; res(); };
+    ['#bn', '#bmin', '#bmax', '#bf'].forEach((s) => { const e = $(s); if (e) e.oninput = sync; });
+    document.querySelectorAll<HTMLElement>('[data-col]').forEach((b) => (b.onclick = () => { f.color = f.color.toLowerCase() === b.dataset.col!.toLowerCase() ? '' : b.dataset.col!; document.querySelectorAll('[data-col]').forEach((x) => x.classList.toggle('on', x === b && !!f.color)); res(); }));
+    $('[data-q]').onclick = () => { const e = $<HTMLInputElement>('#bn'); e.value += '?'; e.focus(); sync(); };
+  },
+
+  async animal() {
+    const m = M!, a = m.porId.get(V.id!); if (!a) return ir('buscar');
+    const pes = (m.datos.pesajes.filter((p) => p.animal_id === a.id && !p.deleted_at)).map((p) => ({ fecha: p.fecha as string, kg: Number(p.peso_kg) })).sort((x, y) => y.fecha.localeCompare(x.fecha));
+    const g = gdpAnimal(a, pes), dias = a.fechaCompra ? D.diasEntre(a.fechaCompra, hoy()) : 0, u = pes[0];
+    $('#vista').innerHTML = `<button class="sec" data-ir="buscar">Volver a buscar</button>
+    <div class="fila" style="margin-top:10px"><span class="arete">${esc(a.numero)}</span><span><b>${esc(a.color)} · ${esc(a.cat)}</b><br><span class="sub">${esc(a.lote)} · ${esc(m.fincaNombre(a.fincaId))}</span></span></div>
+    ${a.estado !== 'Disponible' ? `<div class="aviso">Este animal ya salió: ${a.estado}.</div>` : ''}
+    <div class="card">${par('Peso de ingreso', kgs(a.pesoIngreso) + (a.pesoEstimado ? ' (estimado)' : ''))}${par('Último peso', u ? `${kgs(u.kg)} · ${u.fecha}` : 'Sin pesajes')}${par('Días desde la compra', String(dias))}${par('Ganancia diaria', g.valor == null ? '—' : g.valor.toFixed(2).replace('.', ',') + ' kg')}${par('Costo', plata(a.costo))}${a.senas ? par('Señas', esc(a.senas)) : ''}</div>
+    ${g.aviso ? `<div class="aviso">${esc(g.aviso)}</div>` : ''}
+    ${puede() && a.estado === 'Disponible' ? `<h2>Pesar</h2><div class="card"><div class="dos"><div><label for="pk">Peso (kg)</label><input id="pk" inputmode="decimal" autocomplete="off" ${V.pesar ? 'autofocus' : ''}></div><div><label for="pf">Fecha</label><input id="pf" type="date" value="${hoy()}"></div></div><div class="err" role="alert"></div><button class="pri" data-guardar-peso>Guardar peso</button></div>` : ''}
+    <h2>Pesajes (${pes.length})</h2>${pes.map((p) => `<div class="par"><span>${p.fecha}</span><b>${kgs(p.kg)}</b></div>`).join('') || '<p class="sub">Todavía no hay pesajes.</p>'}
+    <h2>Fotos</h2><div id="galeria" class="galeria"></div>${puede() ? `<label class="boton pri">${I.foto}&nbsp;Tomar foto<input type="file" accept="image/*" capture="environment" data-foto="animal:${esc(a.id)}" hidden></label>` : ''}<div class="err" id="errfoto" role="alert"></div>`;
+    await galeria({ animal_id: a.id });
+    const gp = $('[data-guardar-peso]'); if (gp) gp.onclick = async () => {
+      const err = $('.err'); const kg = num($<HTMLInputElement>('#pk').value), fecha = $<HTMLInputElement>('#pf').value;
+      if (!(kg > 0)) { err.textContent = 'Escriba el peso en kg.'; return; }
+      if (kg < 50 || kg > 1000) { if (!confirm(`${kg} kg es un peso poco común. ¿Guardar?`)) return; }
+      await registrar([{ tabla: 'pesajes_control', fila: { id: uuid(), organizacion_id: S!.orgId, animal_id: a.id, fecha, peso_kg: kg, deleted_at: null } }]);
+      toast(`Peso guardado: ${a.numero} · ${kgs(kg)}`); await cargar(); const volver = V.pesar; if (volver) ir('buscar'); else await pintar(); void sincronizar().then(refrescar);
+    };
+  },
+
+  async lotes() {
+    const m = M!, por = new Map<string, { nombre: string; fecha: string; comp: number; disp: number; valor: number }>();
+    for (const d of m.detalles) { const x = por.get(d.loteId) ?? { nombre: d.lote, fecha: d.fecha, comp: 0, disp: 0, valor: 0 }; x.comp += d.comprados; x.disp += d.saldo.disponibles; x.valor += d.saldo.valor; por.set(d.loteId, x); }
+    const l = [...por].filter(([, x]) => V.agotados || x.disp > 0).sort((a, b) => b[1].fecha.localeCompare(a[1].fecha));
+    $('#vista').innerHTML = `<h1>Lotes de compra</h1><div class="chips"><button data-ag="0" class="${V.agotados ? '' : 'on'}">Con inventario</button><button data-ag="1" class="${V.agotados ? 'on' : ''}">Todos</button></div>
+    ${l.map(([id, x]) => `<button class="fila" data-l="${esc(id)}"><span>${esc(x.nombre)}<br><span class="sub">${x.fecha} · compradas ${x.comp} · ${plata(x.valor)}</span></span><b class="n">${x.disp}</b></button>`).join('') || '<p class="sub">No hay lotes.</p>'}`;
+  },
+
+  async lote() {
+    const m = M!, ds = m.detalles.filter((d) => d.loteId === V.id); if (!ds.length) return ir('lotes');
+    const as = m.animales.filter((a) => a.loteId === V.id && a.estado === 'Disponible');
+    $('#vista').innerHTML = `<button class="sec" data-ir="lotes">Volver a lotes</button><h1>${esc(ds[0]!.lote)}</h1><p class="sub">${ds[0]!.fecha}</p>
+    ${ds[0]!.observ ? `<div class="aviso">${esc(ds[0]!.observ)}</div>` : ''}
+    ${ds.map((d) => `<div class="card"><b>${esc(d.cat)}</b> <span class="sub">${d.comprados} compradas · ${d.kg ? kgs(d.kg) : 'sin kg'}</span>${par('Compra', plata(d.valor))}${par('Disponibles', String(d.saldo.disponibles))}${par('Con chapeta', String(d.conChapeta))}${par('Sin chapeta', String(d.saldo.sinChapeta))}${par('Valor sin chapeta', plata(d.saldo.valorSinChapeta))}${par('Valor disponible', plata(d.saldo.valor))}</div>`).join('')}
+    <h2>Con chapeta (${as.length})</h2>${as.map((a) => fila(a)).join('') || '<p class="sub">Ninguna.</p>'}
+    <h2>Fotos del lote</h2><div id="galeria" class="galeria"></div>${puede() ? `<label class="boton pri">${I.foto}&nbsp;Foto del lote<input type="file" accept="image/*" capture="environment" data-foto="lote:${esc(V.id)}" hidden></label>` : ''}<div class="err" id="errfoto" role="alert"></div>`;
+    await galeria({ compra_lote_id: V.id! });
+    await accionesLote(V.id!);
+  },
+
+  async comprar() { await compra(); },
+  async vender() { await vender(); },
+  async ventas() { await ventas(); },
+  async venta() { await venta(V.id!); },
+
+  async mas() {
+    const p = await pendientes(), ult = await meta.get<string>('ultima_sync');
+    const sesion = (await supabase.auth.getSession().catch(() => ({ data: { session: null } }))).data.session;
+    $('#vista').innerHTML = `<h1>Más</h1><div class="card"><b>${esc(S!.email)}</b><p class="sub">${esc(S!.orgNombre)} · ${esc(S!.rol)}${S!.rol === 'consulta' ? ' (solo ver)' : ''}</p>
+    ${sesion ? '' : '<div class="aviso">La sesión venció: puede seguir trabajando, pero para sincronizar debe ingresar de nuevo con señal.</div><button class="pri" data-reingreso>Ingresar de nuevo</button>'}</div>
+    <div class="card"><b>Sincronización</b><p class="sub">Última: ${hace(ult)} · ${p.total} por subir</p><button class="pri" data-sync>Sincronizar ahora</button></div>
+    ${p.conflictos ? `<h2>Rechazados por el servidor</h2><p class="sub">Revise y corrija; mientras tanto no se suben.</p>${p.ops.filter((o) => o.estado === 'conflicto').map((o) => `<div class="card"><b>${esc(o.cambios.map((c) => c.tabla).join(', '))}</b><div class="err">${esc(o.error ?? '')}</div><div class="dos"><button data-reintentar="${o.seq}">Reintentar</button><button data-descartar="${o.seq}">Descartar</button></div></div>`).join('')}${p.fotos.filter((f) => f.estado === 'conflicto').map((f) => `<div class="card"><b>Foto</b><div class="err">${esc(f.error ?? '')}</div><div class="dos"><button data-reintentar-foto="${esc(f.id)}">Reintentar</button><button data-descartar-foto="${esc(f.id)}">Descartar</button></div></div>`).join('')}` : ''}
+    <button class="sec" data-ir="ventas">Historial de ventas</button>
+    <div class="card"><b>Respaldo</b><p class="sub">Guarda en un archivo todo lo que hay en este celular.</p><button class="sec" data-respaldo>Descargar respaldo</button></div>
+    <button class="sec" data-salir>Cerrar sesión</button><p class="sub" style="text-align:center">Etapa 1: ver, buscar, pesar y fotografiar. Compras, ventas y traslados vienen en las siguientes etapas.</p>`;
+  },
+};
+
+// ---------- fotos ----------
+async function galeria(filtro: Record<string, string>) {
+  const [k, v] = Object.entries(filtro)[0]!;
+  const nube = (await db.fotos.where(k).equals(v).toArray()).filter((f) => !f.deleted_at).sort((a, b) => String(b.tomada_en).localeCompare(String(a.tomada_en)));
+  const loc = (await db._fotos.toArray()).filter((f) => (f.fila as any)[k] === v);
+  const g = $('#galeria'); if (!g) return;
+  g.innerHTML = [...loc.map((f) => `<div class="mini"><img src="${URL.createObjectURL(f.foto.blob)}" alt="Foto pendiente"><small>${f.estado === 'pendiente' ? 'Por subir' : 'Problema'}</small></div>`),
+    ...nube.map((f) => `<button class="mini" data-ruta="${esc(f.ruta)}"><span class="sub">Cargando…</span></button>`)].join('') || '<p class="sub">Todavía no hay fotos.</p>';
+  if (!nube.length) return;
+  try {
+    const urls = await enlaces(nube.map((f) => f.ruta));
+    g.querySelectorAll<HTMLElement>('[data-ruta]').forEach((b) => { const u = urls.get(b.dataset.ruta!); b.innerHTML = u ? `<img src="${esc(u)}" alt="Foto" loading="lazy">` : '<span class="sub">No disponible</span>'; b.dataset.url = u ?? ''; });
+  } catch { g.querySelectorAll('[data-ruta]').forEach((b) => (b.innerHTML = '<span class="sub">Disponible con señal</span>')); }
+}
+async function tomarFoto(input: HTMLInputElement) {
+  const file = input.files?.[0]; if (!file) return; const [tipo, id] = input.dataset.foto!.split(':') as [string, string]; const err = $('#errfoto');
+  try {
+    err.textContent = 'Comprimiendo…'; const c = await comprimirArchivo(file); const fid = uuid();
+    const fila = filaFoto({ id: fid, organizacionId: S!.orgId, ...(tipo === 'animal' ? { animalId: id } : { compraLoteId: id }) }, c);
+    await guardarFotoLocal({ id: fid, fila, foto: c, estado: 'pendiente' }); err.textContent = ''; toast(`Foto guardada (${Math.round(c.bytes / 1024)} KB)`);
+    await (V.p === 'animal' ? galeria({ animal_id: id }) : galeria({ compra_lote_id: id })); await actualizarBarra(); void sincronizar().then(refrescar);
+  } catch (e) { err.textContent = 'No se pudo guardar la foto: ' + (e as Error).message; }
+  input.value = '';
+}
+function ampliar(url: string) { const o = document.createElement('div'); o.className = 'visor'; o.innerHTML = `<img src="${esc(url)}" alt="Foto ampliada">`; o.onclick = () => o.remove(); document.body.append(o); }
+
+// ---------- eventos ----------
+document.addEventListener('click', async (ev) => {
+  const t = (ev.target as HTMLElement).closest<HTMLElement>('[data-ir],[data-a],[data-l],[data-ag],[data-sync],[data-pesar],[data-ruta],[data-salir],[data-respaldo],[data-reingreso],[data-reintentar],[data-descartar],[data-reintentar-foto],[data-descartar-foto]');
+  if (!t || !S) return; const d = t.dataset;
+  if (d.ir) ir(d.ir, { pesar: false }); else if (d.a) ir('animal', { id: d.a }); else if (d.l) ir('lote', { id: d.l });
+  else if (d.ag !== undefined) ir('lotes', { agotados: d.ag === '1' }); else if (d.pesar !== undefined) ir('buscar', { pesar: true });
+  else if (d.ruta && d.url) ampliar(d.url);
+  else if (d.sync !== undefined) { t.textContent = 'Sincronizando…'; const r = await sincronizar(); await cargar(); toast(r.error ? 'Error: ' + r.error : r.sinRed ? 'Sin señal: queda pendiente' : `Listo: ${r.subidas} subidas, ${r.bajadas} nuevas${r.conflictos ? ', ' + r.conflictos + ' con problema' : ''}`); await pintar(); }
+  else if (d.reintentar) { await db._outbox.update(Number(d.reintentar), { estado: 'pendiente', error: undefined }); toast('Quedó en cola'); await pintar(); }
+  else if (d.descartar) { if (confirm('¿Descartar este registro? No se podrá recuperar.')) { await descartar(Number(d.descartar)); await cargar(); await pintar(); } }
+  else if (d.reintentarFoto) { await db._fotos.update(d.reintentarFoto, { estado: 'pendiente', error: undefined }); await pintar(); }
+  else if (d.descartarFoto) { if (confirm('¿Descartar esta foto?')) { await db._fotos.delete(d.descartarFoto); await pintar(); } }
+  else if (d.respaldo !== undefined) await respaldo();
+  else if (d.reingreso !== undefined) { await pantallaIngreso(); }
+  else if (d.salir !== undefined) await salir();
+});
+document.addEventListener('change', (ev) => { const i = ev.target as HTMLInputElement; if (i.matches?.('[data-foto]')) void tomarFoto(i); });
+$('nav').addEventListener('click', () => {});
+
+const descartar = (seq: number) => deshacerOp(seq);
+async function respaldo() {
+  const out: Record<string, unknown> = { generado: new Date().toISOString(), sesion: S };
+  for (const t of [...TABLAS, '_outbox', '_fotos']) out[t] = t === '_fotos' ? (await db._fotos.toArray()).map((f) => ({ ...f, foto: { ...f.foto, blob: '(archivo)' } })) : await db.table(t).toArray();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' })); a.download = `respaldo-ganado-${hoy()}.json`; a.click();
+}
+async function salir() {
+  const p = await pendientes();
+  if (p.total + p.conflictos > 0 && !confirm(`Hay ${p.total + p.conflictos} registros sin subir que se perderían al salir. ¿Salir de todos modos?`)) return;
+  await supabase.auth.signOut().catch(() => {});
+  await Promise.all([...TABLAS, '_outbox', '_cursor', '_fotos', '_meta'].map((t) => db.table(t).clear())); C.S = S = null; C.M = M = null; await pantallaIngreso();
+}
+
+// ---------- arranque ----------
+async function iniciar() {
+  C.S = S = (await meta.get<Sesion>('sesion')) ?? null;
+  if (!S) return pantallaIngreso();
+  await entrar(false);
+  window.addEventListener('online', () => void sincronizar().then(refrescar));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void sincronizar().then(refrescar); });
+  window.addEventListener('offline', () => void actualizarBarra());
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+void iniciar();
