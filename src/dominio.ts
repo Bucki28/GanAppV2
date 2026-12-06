@@ -69,6 +69,7 @@ export function calcularSaldo(d: Detalle, animales: Animal[], salidas: Salida[])
 export function costoBloque(s: Saldo, cabezas: number): Centavos {
   exigir(entero(cabezas), 'Las cabezas deben ser un entero positivo');
   exigir(cabezas <= s.sinChapeta, `Solo hay ${s.sinChapeta} cabezas sin chapeta`);
+  if (s.valorSinChapeta === 0) return 0;
   if (cabezas === s.sinChapeta) return s.valorSinChapeta; // la última se lleva el residuo
   return Math.round((s.valorSinChapeta * cabezas) / s.sinChapeta);
 }
@@ -139,6 +140,19 @@ export function resumirVenta(lineas: LineaVenta[]) {
     r.ingresoBruto += liquidarLinea(l).valorVenta; r.costoBase += l.costo;
   }
   return { ...r, utilidad: r.ingresoBruto - r.costoBase };
+}
+
+// ---------- Gastos ----------
+/** Resume gastos por total y por tipo; valida valores no negativos. */
+export function resumirGastos(lista: { tipo: string; valor: Centavos }[]): { total: Centavos; porTipo: Map<string, Centavos> } {
+  let total = 0; const porTipo = new Map<string, Centavos>();
+  for (const g of lista) {
+    exigir(Number.isSafeInteger(g.valor) && g.valor >= 0, 'Valor de gasto inválido');
+    total += g.valor;
+    const t = g.tipo.trim() || 'Otro';
+    porTipo.set(t, (porTipo.get(t) ?? 0) + g.valor);
+  }
+  return { total, porTipo };
 }
 
 // ---------- Ganancia diaria de peso ----------

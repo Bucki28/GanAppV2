@@ -44,3 +44,11 @@ Etapa 1 incluye: ingreso, inventario, búsqueda en manga, ficha del animal, pesa
 - **Historial de ventas** (todos los roles) con detalle por animal y *Anular venta*.
 - **Deshacer:** tras guardar una compra, venta o chapeta aparece *Deshacer* mientras no se haya subido.
 - Prueba de punta a punta contra el esquema real: `python3 tests/ui_etapa2.py`.
+
+## Etapa 3: traslados, bajas, gastos, registros y catálogos
+- **Traslados** (`propietario`, `administrador`, `operario`): por chapeta y en bloque entre fincas, con historial en la ficha del animal y anulación.
+- **Bajas** (`propietario`, `administrador`, `operario`): `Muerte`, `Hurto`, `Extravío`, `Consumo` y `Otro`, por chapeta (también desde la ficha del animal) y en bloque, con anulación y *Deshacer*.
+- **Gastos** (`propietario`, `administrador`): apartado propio con total, filtro por tipo y vínculo opcional a finca, compra o venta.
+- **Registros simples** (`Sanidad`, `Parto`, `Leche`, `Potrero`, `Nota`): en `Parto`, propietario/administrador puede sumar la cría al inventario con valor `$0` (con o sin chapeta) en una sola operación atómica.
+- **Fincas y categorías** (`propietario`, `administrador`): crear, editar y anular si no están en uso desde *Más → Fincas y categorías*.
+- Pruebas: `npm test`, `bash tests/probar_sql.sh` (incluye `tests/03_etapa3.sql`) y `python3 tests/ui_etapa3.py`.

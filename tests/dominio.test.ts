@@ -85,4 +85,18 @@ test('completa: suma exacta al centavo; en lotes sin valor (crías) la chapeta c
   const s = D.calcularSaldo(cria, [], []);
   assert.equal(D.asignarChapeta(cria, s, 100).costoIngreso, 0);
   assert.equal(D.asignarChapeta(cria, s).costoIngreso, 0);
+  assert.equal(D.costoBloque(s, 2), 0);
+});
+
+test('bajas en bloque y resumen de gastos', () => {
+  const s0 = D.calcularSaldo(det, [], []);
+  const b1 = D.costoBloque(s0, 1);
+  const s1 = D.calcularSaldo(det, [], [{ cabezas: 1, costo: b1 }]);
+  const b2 = D.costoBloque(s1, 2);
+  assert.equal(b1 + b2, det.valorTotal);
+
+  const rg = D.resumirGastos([{ tipo: 'Sal', valor: $(120_000) }, { tipo: 'Sanidad', valor: $(80_000) }, { tipo: 'Sal', valor: $(30_000) }]);
+  assert.equal(rg.total, $(230_000));
+  assert.equal(rg.porTipo.get('Sal'), $(150_000));
+  assert.throws(() => D.resumirGastos([{ tipo: 'Sal', valor: -100 }]), /inválido/);
 });

@@ -9,13 +9,21 @@ import { $, esc, nf, plata, kgs, hoy, num, hace } from './util.ts';
 import { C, finanzas, type Sesion } from './contexto.ts';
 import { compra, accionesLote } from './compra.ts';
 import { vender, ventas, venta } from './venta.ts';
+import { bajas, htmlBajaAnimal, activarBajaAnimal } from './bajas.ts';
+import { traslados, htmlTrasladosAnimal, activarTrasladosAnimal } from './traslados.ts';
+import { gastos, registros } from './registros.ts';
+import { config } from './config.ts';
 
 // ---------- utilidades ----------
 const ico = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const I = { inicio: ico('<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/>'), buscar: ico('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'),
   lotes: ico('<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>'),
   mas: ico('<path d="M5 7h14M5 12h14M5 17h14"/>'), vender: ico('<path d="M12 20V5"/><path d="M6 11l6-6 6 6"/>'), comprar: ico('<path d="M12 4v15"/><path d="M6 13l6 6 6-6"/>'), pesar: ico('<path d="M5 20h14l-2-11H7z"/><circle cx="12" cy="6" r="2.5"/>'),
-  foto: ico('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>') };
+  foto: ico('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+  gastos: ico('<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>'),
+  registros: ico('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'),
+  traslados: ico('<path d="M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4"/>'),
+  bajas: ico('<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>') };
 
 let toastT: number;
 function toast(m: string, deshacer?: () => void | Promise<void>) {
@@ -33,9 +41,9 @@ const enlaces = crearEnlaces(supabase as any);
 
 async function cargar(): Promise<Modelo> {
   const g = (t: string) => db.table(t).toArray() as Promise<Fila[]>;
-  const [fincas, categorias, compras, detalles, animales, ventas, ventaDet, bajas, traslados, pesajes, fotos] = (await Promise.all(
-    ['fincas', 'categorias', 'compras_lote', 'compra_detalle_categoria', 'animales', 'ventas', 'venta_detalle', 'bajas', 'traslados', 'pesajes_control', 'fotos'].map(g))) as Fila[][] as [Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[]];
-  return (C.M = M = armar({ fincas, categorias, compras, detalles, animales, ventas, ventaDet, bajas, traslados, pesajes, fotos }));
+  const [fincas, categorias, compras, detalles, animales, ventas, ventaDet, bajas, traslados, pesajes, gastos, registros, fotos] = (await Promise.all(
+    ['fincas', 'categorias', 'compras_lote', 'compra_detalle_categoria', 'animales', 'ventas', 'venta_detalle', 'bajas', 'traslados', 'pesajes_control', 'gastos', 'registros', 'fotos'].map(g))) as Fila[][] as [Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[]];
+  return (C.M = M = armar({ fincas, categorias, compras, detalles, animales, ventas, ventaDet, bajas, traslados, pesajes, gastos, registros, fotos }));
 }
 const ir = (p: string, extra: Partial<typeof V> = {}) => { Object.assign(V, extra, { p }); void pintar(); scrollTo(0, 0); };
 
@@ -72,7 +80,8 @@ async function refrescar() { await cargar(); if (!document.activeElement || !(do
 // ---------- pintar ----------
 async function pintar() {
   if (!S || !M) return;
-  const marca = ({ animal: 'buscar', lote: 'lotes', ventas: 'vender', venta: 'vender', compra: 'comprar' } as Record<string, string>)[V.p] ?? V.p;
+  const marca = ({ animal: 'buscar', lote: 'lotes', ventas: 'vender', venta: 'vender', compra: 'comprar',
+    bajas: 'mas', traslados: 'mas', gastos: 'mas', registros: 'mas', config: 'mas' } as Record<string, string>)[V.p] ?? V.p;
   const items: [string, string][] = [['inicio', 'Inicio'], ['buscar', 'Buscar'], ['lotes', 'Lotes'], ...(finanzas() ? [['vender', 'Vender'], ['comprar', 'Comprar']] as [string, string][] : []), ['mas', 'Más']];
   $('nav').innerHTML = items.map(([p, t]) =>
     `<button data-ir="${p}" class="${marca === p ? 'on' : ''}">${(I as any)[p] ?? ico('<circle cx="12" cy="12" r="4"/>')}<span>${t}</span></button>`).join('');
@@ -95,7 +104,7 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
     $('#vista').innerHTML = `<p class="sub">${esc(S!.orgNombre)} · ${esc(S!.rol)}</p>
     <div class="hero"><div class="sub">Cabezas en inventario</div><div class="num">${nf.format(m.cabezas)}</div><div class="sub">Valor ${plata(m.valor)}</div>
       <div class="cats">${[...m.porCategoria].sort((a, b) => b[1] - a[1]).map(([c, n]) => `<span>${esc(c)} ${nf.format(n)}</span>`).join('')}</div></div>
-    <div class="tiles">${puede() ? `<button data-pesar>${I.pesar}Pesar</button>` : ''}${finanzas() ? `<button data-ir="vender">${I.vender}Vender</button><button data-ir="comprar">${I.comprar}Comprar</button>` : ''}<button data-ir="buscar">${I.buscar}Buscar</button><button data-ir="lotes">${I.lotes}Lotes</button></div>
+    <div class="tiles">${puede() ? `<button data-pesar>${I.pesar}Pesar</button>` : ''}${finanzas() ? `<button data-ir="vender">${I.vender}Vender</button><button data-ir="comprar">${I.comprar}Comprar</button>` : ''}<button data-ir="buscar">${I.buscar}Buscar</button><button data-ir="lotes">${I.lotes}Lotes</button><button data-ir="gastos">${I.gastos}Gastos</button><button data-ir="registros">${I.registros}Registros</button>${puede() ? `<button data-ir="traslados">${I.traslados}Traslados</button><button data-ir="bajas">${I.bajas}Bajas</button>` : ''}</div>
     ${m.datos.fincas.length > 1 ? `<h2>Por finca</h2>${m.datos.fincas.filter((f) => !f.deleted_at).map((f) => `<div class="par"><span>${esc(f.nombre)}</span><b>${nf.format(disponibles(m).filter((a) => a.fincaId === f.id).length)} con chapeta · ${nf.format(Math.max(0, m.sinChapetaPorFinca.get(f.id) ?? 0))} sin chapeta</b></div>`).join('')}` : ''}
     ${conf.length ? `<div class="aviso">Hay ${conf.length} registro(s) que el servidor rechazó. Revíselos en Más.</div>` : ''}
     <div class="card"><b>Sincronización</b><p class="sub">Última: ${hace(ult)} · ${p.total} por subir</p><button class="sec" data-sync>Sincronizar ahora</button></div>`;
@@ -125,6 +134,7 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
   async animal() {
     const m = M!, a = m.porId.get(V.id!); if (!a) return ir('buscar');
     const pes = (m.datos.pesajes.filter((p) => p.animal_id === a.id && !p.deleted_at)).map((p) => ({ fecha: p.fecha as string, kg: Number(p.peso_kg) })).sort((x, y) => y.fecha.localeCompare(x.fecha));
+    const regs = m.datos.registros.filter((r) => !r.deleted_at && r.animal_id === a.id).sort((x, y) => String(y.fecha).localeCompare(String(x.fecha)));
     const g = gdpAnimal(a, pes), dias = a.fechaCompra ? D.diasEntre(a.fechaCompra, hoy()) : 0, u = pes[0];
     $('#vista').innerHTML = `<button class="sec" data-ir="buscar">Volver a buscar</button>
     <div class="fila" style="margin-top:10px"><span class="arete">${esc(a.numero)}</span><span><b>${esc(a.color)} · ${esc(a.cat)}</b><br><span class="sub">${esc(a.lote)} · ${esc(m.fincaNombre(a.fincaId))}</span></span></div>
@@ -133,7 +143,11 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
     ${g.aviso ? `<div class="aviso">${esc(g.aviso)}</div>` : ''}
     ${puede() && a.estado === 'Disponible' ? `<h2>Pesar</h2><div class="card"><div class="dos"><div><label for="pk">Peso (kg)</label><input id="pk" inputmode="decimal" autocomplete="off" ${V.pesar ? 'autofocus' : ''}></div><div><label for="pf">Fecha</label><input id="pf" type="date" value="${hoy()}"></div></div><div class="err" role="alert"></div><button class="pri" data-guardar-peso>Guardar peso</button></div>` : ''}
     <h2>Pesajes (${pes.length})</h2>${pes.map((p) => `<div class="par"><span>${p.fecha}</span><b>${kgs(p.kg)}</b></div>`).join('') || '<p class="sub">Todavía no hay pesajes.</p>'}
+    ${htmlTrasladosAnimal(a)}
+    ${regs.length ? `<h2>Registros (${regs.length})</h2>${regs.map((r) => `<div class="par"><span>${esc(r.fecha)} · ${esc(r.tipo)}</span><b>${esc(r.descripcion)}</b></div>`).join('')}` : ''}
+    ${htmlBajaAnimal(a)}
     <h2>Fotos</h2><div id="galeria" class="galeria"></div>${puede() ? `<label class="boton pri">${I.foto}&nbsp;Tomar foto<input type="file" accept="image/*" capture="environment" data-foto="animal:${esc(a.id)}" hidden></label>` : ''}<div class="err" id="errfoto" role="alert"></div>`;
+    activarTrasladosAnimal(a); activarBajaAnimal(a);
     await galeria({ animal_id: a.id });
     const gp = $('[data-guardar-peso]'); if (gp) gp.onclick = async () => {
       const err = $('.err'); const kg = num($<HTMLInputElement>('#pk').value), fecha = $<HTMLInputElement>('#pf').value;
@@ -168,6 +182,11 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
   async vender() { await vender(); },
   async ventas() { await ventas(); },
   async venta() { await venta(V.id!); },
+  async bajas() { await bajas(); },
+  async traslados() { await traslados(); },
+  async gastos() { await gastos(); },
+  async registros() { await registros(); },
+  async config() { await config(); },
 
   async mas() {
     const p = await pendientes(), ult = await meta.get<string>('ultima_sync');
@@ -176,9 +195,13 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
     ${sesion ? '' : '<div class="aviso">La sesión venció: puede seguir trabajando, pero para sincronizar debe ingresar de nuevo con señal.</div><button class="pri" data-reingreso>Ingresar de nuevo</button>'}</div>
     <div class="card"><b>Sincronización</b><p class="sub">Última: ${hace(ult)} · ${p.total} por subir</p><button class="pri" data-sync>Sincronizar ahora</button></div>
     ${p.conflictos ? `<h2>Rechazados por el servidor</h2><p class="sub">Revise y corrija; mientras tanto no se suben.</p>${p.ops.filter((o) => o.estado === 'conflicto').map((o) => `<div class="card"><b>${esc(o.cambios.map((c) => c.tabla).join(', '))}</b><div class="err">${esc(o.error ?? '')}</div><div class="dos"><button data-reintentar="${o.seq}">Reintentar</button><button data-descartar="${o.seq}">Descartar</button></div></div>`).join('')}${p.fotos.filter((f) => f.estado === 'conflicto').map((f) => `<div class="card"><b>Foto</b><div class="err">${esc(f.error ?? '')}</div><div class="dos"><button data-reintentar-foto="${esc(f.id)}">Reintentar</button><button data-descartar-foto="${esc(f.id)}">Descartar</button></div></div>`).join('')}` : ''}
+    <h2>Operaciones</h2>
+    <div class="dos"><button class="sec" data-ir="traslados" style="margin-top:0">Traslados</button><button class="sec" data-ir="bajas" style="margin-top:0">Bajas</button></div>
+    <div class="dos" style="margin-top:8px"><button class="sec" data-ir="gastos" style="margin-top:0">Gastos</button><button class="sec" data-ir="registros" style="margin-top:0">Registros</button></div>
     <button class="sec" data-ir="ventas">Historial de ventas</button>
-    <div class="card"><b>Respaldo</b><p class="sub">Guarda en un archivo todo lo que hay en este celular.</p><button class="sec" data-respaldo>Descargar respaldo</button></div>
-    <button class="sec" data-salir>Cerrar sesión</button><p class="sub" style="text-align:center">Etapa 1: ver, buscar, pesar y fotografiar. Compras, ventas y traslados vienen en las siguientes etapas.</p>`;
+    <button class="sec" data-ir="config">Fincas y categorías</button>
+    <div class="card" style="margin-top:12px"><b>Respaldo</b><p class="sub">Guarda en un archivo todo lo que hay en este celular.</p><button class="sec" data-respaldo>Descargar respaldo</button></div>
+    <button class="sec" data-salir>Cerrar sesión</button>`;
   },
 };
 

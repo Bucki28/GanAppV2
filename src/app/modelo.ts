@@ -4,7 +4,7 @@ import type { Fila } from './db.ts';
 
 export const aCent = (x: unknown): number => Math.round(Number(x ?? 0) * 100);
 export interface Datos { fincas: Fila[]; categorias: Fila[]; compras: Fila[]; detalles: Fila[]; animales: Fila[]; ventas: Fila[];
-  ventaDet: Fila[]; bajas: Fila[]; traslados: Fila[]; pesajes: Fila[]; fotos: Fila[] }
+  ventaDet: Fila[]; bajas: Fila[]; traslados: Fila[]; pesajes: Fila[]; gastos: Fila[]; registros: Fila[]; fotos: Fila[] }
 
 export interface AnimalV { id: string; numero: string; color: string; cat: string; pesoIngreso: number; pesoEstimado: boolean; costo: number;
   detId: string; loteId: string; lote: string; fechaCompra: string; fincaId: string; estado: 'Disponible' | 'Vendido' | 'Muerto' | 'Baja'; senas?: string }
@@ -64,6 +64,13 @@ export function armar(d: Datos): Modelo {
 }
 
 export const disponibles = (m: Modelo) => m.animales.filter((a) => a.estado === 'Disponible');
+export const fincasActivas = (m: Modelo) => m.datos.fincas.filter((f) => !f.deleted_at).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+const ORDEN_CAT = ['ML', 'HL', 'VC', 'TO'];
+export const catsActivas = (m: Modelo) => m.datos.categorias.filter((c) => !c.deleted_at)
+  .sort((a, b) => (ORDEN_CAT.indexOf(a.codigo) + 1 || 99) - (ORDEN_CAT.indexOf(b.codigo) + 1 || 99) || String(a.codigo).localeCompare(String(b.codigo)));
+const RAPIDOS = ['Blanco', 'Rojo', 'Moro', 'Amarillo', 'Negro', 'Barcino', 'Pinto', 'Pardo'];
+export const coloresSugeridos = (m?: Modelo | null) =>
+  [...new Set([...RAPIDOS, ...(m?.animales ?? []).slice(0, 400).map((a) => a.color).filter((c) => c && c !== 'Sin especificar')])].slice(0, 12);
 
 /** Ganancia diaria. Con peso estimado se prefiere la de los dos últimos pesajes reales (spec §3.6). */
 export function gdpAnimal(a: AnimalV, pesajes: { fecha: string; kg: number }[]): { valor: number | null; aviso?: string } {

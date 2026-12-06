@@ -127,8 +127,8 @@ export async function accionesLote(loteId: string) {
   if (!completar.length && !chap.length && !puedeAnular) return;
   const fincasCon = (d: (typeof ds)[number]) => [...(M.bloque.get(d.id) ?? [])].filter(([, n]) => n > 0).map(([f]) => f);
   $('#vista').insertAdjacentHTML('beforeend', `<h2>Acciones</h2>
-  ${completar.map((d) => `<div class="card" data-comp="${esc(d.id)}"><b>Completar datos · ${esc(d.cat)}</b><p class="sub">${d.kg === 0 ? 'Faltan los kg: sin ellos no se pueden poner chapetas. ' : ''}${d.valor === 0 ? 'Falta el valor. ' : ''}Las chapetas que ya tengan costo no se recalculan.</p>
-    <label>Kg totales</label><input data-k inputmode="decimal" value="${d.kg || ''}" autocomplete="off">${plataCampo('v' + d.id, 'Valor total de la compra', d.valor ? String(d.valor / 100) : '').replace('<input ', '<input data-v ')}<div class="err" role="alert"></div><button class="pri" data-gc>Guardar</button></div>`).join('')}
+  ${completar.map((d) => `<div class="card" data-comp="${esc(d.id)}"><b>Completar datos · ${esc(d.cat)}</b><p class="sub">${d.kg === 0 ? 'Faltan los kg: sin ellos no se pueden poner chapetas. ' : ''}${d.valor === 0 ? 'Falta el valor (o déjelo en $0 si es cría). ' : ''}Las chapetas que ya tengan costo no se recalculan.</p>
+    <label>Kg totales</label><input data-k inputmode="decimal" value="${d.kg || ''}" autocomplete="off">${plataCampo('v' + d.id, 'Valor total de la compra', d.valor ? String(d.valor / 100) : '0').replace('<input ', '<input data-v ')}<div class="err" role="alert"></div><button class="pri" data-gc>Guardar</button></div>`).join('')}
   ${chap.map((d) => { const f = fincasCon(d); return `<div class="card" data-ch="${esc(d.id)}"><b>Agregar chapeta · ${esc(d.cat)}</b> <span class="sub">quedan ${d.saldo.sinChapeta} sin chapeta</span>
     <label>Chapeta</label><input data-n autocomplete="off" autocapitalize="off"><label>Color</label>${chips('data-cc', colores(), '')}
     <div class="dos"><div><label>Peso de compra (si lo tiene)</label><input data-pc inputmode="decimal"></div><div><label>Peso de hoy (opcional)</label><input data-ph inputmode="decimal"></div></div>
@@ -141,7 +141,7 @@ export async function accionesLote(loteId: string) {
   document.querySelectorAll<HTMLElement>('[data-gc]').forEach((b) => (b.onclick = protegido(async () => {
     const k = aquí(b), d = ds.find((x) => x.id === k.dataset.comp)!, fila = (M.datos.detalles.find((x) => x.id === d.id))!;
     const kg = num(k.querySelector<HTMLInputElement>('[data-k]')!.value), v = centavosDe(k.querySelector<HTMLInputElement>('[data-v]')!.value);
-    exigir(kg > 0, 'Escriba los kg totales'); exigir(v > 0, 'Escriba el valor total');
+    exigir(kg > 0, 'Escriba los kg totales'); exigir(!Number.isNaN(v) && v >= 0, 'Escriba el valor total (puede ser $0)');
     const valor = aPesos(v), flete = Number(fila.flete_asignado ?? 0);
     await registrar([{ tabla: 'compra_detalle_categoria', fila: { id: d.id, organizacion_id: S.orgId, kg_totales_compra: kg, valor_total_compra: valor, precio_kg_compra: Math.round(((valor - flete) / kg) * 1e4) / 1e4, precio_kg_finca: Math.round((valor / kg) * 1e4) / 1e4 } }]);
     C.toast('Datos del lote guardados'); await C.cargar(); await C.pintar(); C.subir();

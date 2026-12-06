@@ -22,3 +22,16 @@ export function dineroEnVivo(e: HTMLInputElement) {
 }
 export const hacer = (f: () => void) => (e: Event) => { try { document.querySelectorAll('.err').forEach((m) => (m.textContent = '')); f(); } catch (er) { const m = $('.err'); if (m) { m.textContent = (er as Error).message; m.scrollIntoView({ block: 'center' }); } else alert((er as Error).message); } void e; };
 export const exigir = (ok: unknown, m: string) => { if (!ok) throw new Error(m); };
+
+/** Envuelve un manejador asíncrono mostrando cualquier error de validación en `.err`. */
+export const protegido = (fn: () => void | Promise<void>) => async () => {
+  try { document.querySelectorAll('.err').forEach((m) => (m.textContent = '')); await fn(); }
+  catch (e) { const m = $('.err'); if (m) { m.textContent = (e as Error).message; m.scrollIntoView({ block: 'center' }); } else alert((e as Error).message); }
+};
+export const par = (t: string, v: string) => `<div class="par"><span>${t}</span><b>${v}</b></div>`;
+export const dato = (t: string, v: string) => `<div class="card"><div class="sub">${t}</div><div class="big">${v}</div></div>`;
+export const campo = (id: string, rot: string, v = '', extra = '') => `<label for="${id}">${rot}</label><input id="${id}" autocomplete="off" value="${esc(v)}" ${extra}>`;
+export const plataCampo = (id: string, rot: string, v = '') => `<label for="${id}">${rot}</label><input id="${id}" data-money inputmode="numeric" autocomplete="off" placeholder="$0" value="${formato(v)}">`;
+export const chips = (attr: string, lista: string[], sel: string, rot: (x: string) => string = (x) => x) =>
+  `<div class="chips">${lista.map((c) => `<button type="button" ${attr}="${esc(c)}" class="${sel.toLowerCase() === c.toLowerCase() ? 'on' : ''}">${esc(rot(c))}</button>`).join('')}</div>`;
+export const limpio = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v !== undefined && v !== null));

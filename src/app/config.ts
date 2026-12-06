@@ -1,0 +1,125 @@
+// Configuración básica: fincas y categorías (crear, editar y anular si no están en uso).
+import { registrar, uuid, deshacerOp, type Fila } from './db.ts';
+import { C, finanzas } from './contexto.ts';
+import { $, esc, exigir, protegido, campo, limpio } from './util.ts';
+import { disponibles, fincasActivas, catsActivas } from './modelo.ts';
+
+let E: { fincaId?: string; catId?: string } = {};
+
+export async function config() {
+  const M = C.M!, S = C.S!;
+  const fincas = fincasActivas(M), cats = catsActivas(M), disp = disponibles(M);
+
+  const enUsoFinca = (id: string) =>
+    M.datos.compras.some((x) => !x.deleted_at && x.finca_id === id)
+    || M.datos.animales.some((x) => !x.deleted_at && x.finca_inicial_id === id)
+    || M.datos.ventaDet.some((x) => !x.deleted_at && x.finca_id === id)
+    || M.datos.bajas.some((x) => !x.deleted_at && x.finca_id === id)
+    || M.datos.traslados.some((x) => !x.deleted_at && (x.finca_origen_id === id || x.finca_destino_id === id))
+    || M.datos.gastos.some((x) => !x.deleted_at && x.finca_id === id)
+    || M.datos.registros.some((x) => !x.deleted_at && x.finca_id === id);
+
+  const enUsoCat = (cod: string) =>
+    M.datos.detalles.some((x) => !x.deleted_at && x.categoria === cod)
+    || M.datos.animales.some((x) => !x.deleted_at && x.categoria === cod);
+
+  $('#vista').innerHTML = `<button class="sec" data-ir="mas" style="margin-top:0">Volver a Más</button>
+  <h1>Fincas y categorías</h1>
+  ${finanzas() ? '' : '<div class="aviso">Solo el propietario y el administrador pueden modificar fincas o categorías.</div>'}
+  <h2>Fincas (${fincas.length})</h2>
+  ${fincas.map((f) => {
+    const ch = disp.filter((a) => a.fincaId === f.id).length;
+    const sc = Math.max(0, M.sinChapetaPorFinca.get(f.id) ?? 0);
+    const lugar = [f.municipio, f.departamento].filter(Boolean).join(', ');
+    if (E.fincaId === f.id && finanzas()) {
+      return `<div class="card"><b>Editar finca</b>
+        ${campo('efn', 'Nombre', String(f.nombre))}
+        <div class="dos"><div>${campo('efm', 'Municipio (opcional)', String(f.municipio ?? ''))}</div><div>${campo('efd', 'Departamento (opcional)', String(f.departamento ?? ''))}</div></div>
+        <div class="err" role="alert"></div>
+        <div class="dos"><button class="sec" id="ef-can" style="margin-top:0">Cancelar</button><button class="pri" id="ef-ok" style="margin-top:0">Guardar</button></div></div>`;
+    }
+    return `<div class="card"><div class="fila" style="border:0;padding:0;margin:0;box-shadow:none">
+      <span><b>${esc(f.nombre)}</b>${lugar ? ` <span class="sub">· ${esc(lugar)}</span>` : ''}<br><span class="sub">${ch} con chapeta · ${sc} sin chapeta</span></span></div>
+      ${finanzas() ? `<div class="dos" style="margin-top:6px"><button class="sec" data-ef="${esc(f.id)}">Editar</button>${fincas.length > 1 && !enUsoFinca(f.id) ? `<button class="sec" data-af="${esc(f.id)}" style="color:var(--bad)">Anular</button>` : '<span></span>'}</div>` : ''}</div>`;
+  }).join('')}
+  ${finanzas() ? `<div class="card"><b>Nueva finca</b>
+    ${campo('nfn', 'Nombre', '', 'placeholder="Ej. La Vega"')}
+    <div class="dos"><div>${campo('nfm', 'Municipio (opcional)')}</div><div>${campo('nfd', 'Departamento (opcional)')}</div></div>
+    <div class="err" role="alert"></div><button class="pri" id="nf-ok">Agregar finca</button></div>` : ''}
+
+  <h2>Categorías (${cats.length})</h2>
+  ${cats.map((c) => {
+    if (E.catId === c.id && finanzas()) {
+      return `<div class="card"><b>Editar ${esc(c.codigo)}</b>
+        ${campo('ecn', 'Nombre', String(c.nombre))}
+        <div class="err" role="alert"></div>
+        <div class="dos"><button class="sec" id="ec-can" style="margin-top:0">Cancelar</button><button class="pri" id="ec-ok" style="margin-top:0">Guardar</button></div></div>`;
+    }
+    return `<div class="card"><div class="fila" style="border:0;padding:0;margin:0;box-shadow:none">
+      <span class="arete">${esc(c.codigo)}</span><span><b>${esc(c.nombre)}</b></span></div>
+      ${finanzas() ? `<div class="dos" style="margin-top:6px"><button class="sec" data-ec="${esc(c.id)}">Editar</button>${cats.length > 1 && !enUsoCat(String(c.codigo)) ? `<button class="sec" data-ac="${esc(c.id)}" style="color:var(--bad)">Anular</button>` : '<span></span>'}</div>` : ''}</div>`;
+  }).join('')}
+  ${finanzas() ? `<div class="card"><b>Nueva categoría</b>
+    <div class="dos"><div>${campo('ncc', 'Código (máx. 10)', '', 'maxlength="10" placeholder="Ej. MC"')}</div><div>${campo('ncn', 'Nombre', '', 'placeholder="Ej. Macho de ceba"')}</div></div>
+    <div class="err" role="alert"></div><button class="pri" id="nc-ok">Agregar categoría</button></div>` : ''}`;
+
+  document.querySelectorAll<HTMLElement>('[data-ef]').forEach((b) => (b.onclick = () => { E = { fincaId: b.dataset.ef! }; void config(); }));
+  document.querySelectorAll<HTMLElement>('[data-ec]').forEach((b) => (b.onclick = () => { E = { catId: b.dataset.ec! }; void config(); }));
+  const efCan = document.getElementById('ef-can'); if (efCan) efCan.onclick = () => { E = {}; void config(); };
+  const ecCan = document.getElementById('ec-can'); if (ecCan) ecCan.onclick = () => { E = {}; void config(); };
+
+  const efOk = document.getElementById('ef-ok');
+  if (efOk) efOk.onclick = protegido(async () => {
+    const nombre = $<HTMLInputElement>('#efn').value.trim(); exigir(nombre, 'Escriba el nombre de la finca');
+    const mun = $<HTMLInputElement>('#efm').value.trim(), dep = $<HTMLInputElement>('#efd').value.trim();
+    const seq = await registrar([{ tabla: 'fincas', fila: { id: E.fincaId!, organizacion_id: S.orgId, nombre, municipio: mun || null, departamento: dep || null } as Fila }]);
+    E = {}; C.toast('Finca actualizada', async () => { await deshacerOp(seq); await C.cargar(); await C.pintar(); });
+    await C.cargar(); await config(); C.subir();
+  });
+
+  const nfOk = document.getElementById('nf-ok');
+  if (nfOk) nfOk.onclick = protegido(async () => {
+    const nombre = $<HTMLInputElement>('#nfn').value.trim(); exigir(nombre, 'Escriba el nombre de la finca');
+    exigir(!fincas.some((f) => String(f.nombre).toLowerCase() === nombre.toLowerCase()), 'Ya existe una finca con ese nombre');
+    const mun = $<HTMLInputElement>('#nfm').value.trim(), dep = $<HTMLInputElement>('#nfd').value.trim();
+    const seq = await registrar([{ tabla: 'fincas', fila: { id: uuid(), organizacion_id: S.orgId, nombre, ...limpio({ municipio: mun, departamento: dep }), deleted_at: null } as Fila }]);
+    C.toast(`Finca creada: ${nombre}`, async () => { await deshacerOp(seq); await C.cargar(); await C.pintar(); });
+    await C.cargar(); await config(); C.subir();
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-af]').forEach((b) => (b.onclick = protegido(async () => {
+    const id = b.dataset.af!; exigir(fincas.length > 1, 'Debe quedar al menos una finca'); exigir(!enUsoFinca(id), 'Esta finca tiene movimientos o animales');
+    if (!confirm('¿Anular esta finca?')) return;
+    const seq = await registrar([{ tabla: 'fincas', fila: { id, organizacion_id: S.orgId, deleted_at: new Date().toISOString() } as Fila }]);
+    C.toast('Finca anulada', async () => { await deshacerOp(seq); await C.cargar(); await C.pintar(); });
+    await C.cargar(); await config(); C.subir();
+  })));
+
+  const ecOk = document.getElementById('ec-ok');
+  if (ecOk) ecOk.onclick = protegido(async () => {
+    const nombre = $<HTMLInputElement>('#ecn').value.trim(); exigir(nombre, 'Escriba el nombre de la categoría');
+    const seq = await registrar([{ tabla: 'categorias', fila: { id: E.catId!, organizacion_id: S.orgId, nombre } as Fila }]);
+    E = {}; C.toast('Categoría actualizada', async () => { await deshacerOp(seq); await C.cargar(); await C.pintar(); });
+    await C.cargar(); await config(); C.subir();
+  });
+
+  const ncOk = document.getElementById('nc-ok');
+  if (ncOk) ncOk.onclick = protegido(async () => {
+    const cod = $<HTMLInputElement>('#ncc').value.trim().toUpperCase(), nombre = $<HTMLInputElement>('#ncn').value.trim();
+    exigir(cod && cod.length <= 10, 'Escriba un código corto (hasta 10 caracteres)'); exigir(nombre, 'Escriba el nombre de la categoría');
+    const previa = M.datos.categorias.find((c) => String(c.codigo).toUpperCase() === cod);
+    exigir(!previa || !!previa.deleted_at, `Ya existe la categoría ${cod}`);
+    const seq = await registrar([{ tabla: 'categorias', fila: { id: previa ? previa.id : uuid(), organizacion_id: S.orgId, codigo: cod, nombre, deleted_at: null } as Fila }]);
+    C.toast(`Categoría guardada: ${cod}`, async () => { await deshacerOp(seq); await C.cargar(); await C.pintar(); });
+    await C.cargar(); await config(); C.subir();
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-ac]').forEach((b) => (b.onclick = protegido(async () => {
+    const id = b.dataset.ac!, cat = cats.find((c) => c.id === id); if (!cat) return;
+    exigir(cats.length > 1, 'Debe quedar al menos una categoría'); exigir(!enUsoCat(String(cat.codigo)), 'Esta categoría está en uso');
+    if (!confirm(`¿Anular la categoría ${cat.codigo}?`)) return;
+    const seq = await registrar([{ tabla: 'categorias', fila: { id, organizacion_id: S.orgId, deleted_at: new Date().toISOString() } as Fila }]);
+    C.toast('Categoría anulada', async () => { await deshacerOp(seq); await C.cargar(); await C.pintar(); });
+    await C.cargar(); await config(); C.subir();
+  })));
+}

@@ -1,7 +1,7 @@
 {
   "type": "module",
   "scripts": {
-    "test": "tsx --test tests/dominio.test.ts tests/fotos.test.ts",
+    "test": "tsx --test tests/dominio.test.ts tests/fotos.test.ts tests/etapa3.test.ts",
     "test:sql": "bash tests/probar_sql.sh",
     "typecheck": "tsc -p .",
     "build": "esbuild src/app/main.ts --bundle --minify --format=esm --target=es2022 --outfile=web/app.js",
