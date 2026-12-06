@@ -4,6 +4,7 @@ Ejecute en **SQL Editor**, en este orden y una sola vez cada uno:
 
 1. `sql/esquema_v2.sql`
 2. `sql/v3_fotos.sql` (crea la tabla `fotos`, el bucket privado `fotos`, `ping()`)
+3. `sql/v4_prototipo.sql` (lotes de manejo, abonos a gastos, bitácora de cambios, nacimientos `$0` para operario y gestión de miembros por correo)
 3. En **Authentication → Users** cree su usuario (propietario). Luego abra `carga/carga_inicial.sql`, cambie `CAMBIAR@CORREO.COM` por ese correo y ejecútelo. Carga el saldo del Excel de diciembre: 20 lotes y 313 cabezas por $677.807.662, más 8 crías propias (lote `CriaVacas3Jun26`, costo 0) = 321 cabezas. Además carga como vendidos, sin precio ni costo, 26 animales (lotes `Historico ...` y 2 crías) para que no se pierdan sus chapetas.
    **Si ya cargó una versión anterior:** ejecute primero `carga/reiniciar_carga.sql` (borra solo esa carga y se niega si ya hay fotos, pesajes, gastos, registros, traslados o bajas) y después el nuevo `carga/carga_inicial.sql`.
    Esta versión une Luis de la Costa en un solo lote de 253 cabezas y separa Mesetas por categoría (como el prototipo); lo demás sigue el Excel de diciembre.

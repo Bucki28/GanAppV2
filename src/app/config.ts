@@ -1,8 +1,9 @@
 // Configuración básica: fincas y categorías (crear, editar y anular si no están en uso).
-import { registrar, uuid, deshacerOp, type Fila } from './db.ts';
+import { registrar, uuid, deshacerOp, meta, type Fila } from './db.ts';
+import { supabase } from '../supabase.ts';
 import { C, finanzas, escribe } from './contexto.ts';
-import { $, esc, exigir, protegido, campo, limpio } from './util.ts';
-import { disponibles, fincasActivas, catsActivas, coloresSugeridos } from './modelo.ts';
+import { $, esc, exigir, protegido, campo, limpio, chips } from './util.ts';
+import { disponibles, fincasActivas, catsActivas, coloresSugeridos, coloresRapidos, setRapidos } from './modelo.ts';
 
 let E: { fincaId?: string; catId?: string } = {};
 
@@ -127,16 +128,24 @@ export async function config() {
 export async function colores() {
   const M = C.M!, S = C.S!, cuenta = new Map<string, number>();
   for (const a of disponibles(M)) cuenta.set(a.color, (cuenta.get(a.color) ?? 0) + 1);
-  const todos = [...new Set([...coloresSugeridos(M), ...cuenta.keys()])].sort((a, b) => a.localeCompare(b, 'es'));
+  const rap = coloresRapidos();
+  const todos = [...new Set([...rap, ...coloresSugeridos(M), ...cuenta.keys()])].sort((a, b) => a.localeCompare(b, 'es'));
   const presentes = [...cuenta.keys()].sort((a, b) => a.localeCompare(b, 'es'));
 
   $('#vista').innerHTML = `<button class="sec" data-ir="mas" style="margin-top:0">Volver a Más</button>
-  <h1>Colores</h1><p class="sub">Colores presentes en los animales disponibles.</p>
-  <div class="chips">${todos.map((c) => `<span class="card" style="padding:6px 12px;margin:0">${esc(c)} <b>(${cuenta.get(c) ?? 0})</b></span>`).join('')}</div>
+  <h1>Colores</h1><p class="sub">Marque los que quiere ver como botones rápidos. Los demás quedan en "Otros".</p>
+  <div class="chips">${todos.map((c) => `<button type="button" data-qcol="${esc(c)}" class="${rap.includes(c) ? 'on' : ''}">${esc(c)} (${cuenta.get(c) ?? 0})</button>`).join('')}</div>
   ${escribe() && presentes.length ? `<h2>Unificar o corregir un color</h2>
   <div class="card"><label for="cde">Cambiar este color</label><select id="cde">${presentes.map((c) => `<option value="${esc(c)}">${esc(c)} (${cuenta.get(c)})</option>`).join('')}</select>
     ${campo('ca', 'Por este', '', 'list="ls-col" placeholder="Ej. Blanco"')}<datalist id="ls-col">${todos.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
     <div class="err" role="alert"></div><button class="pri" id="cc-ok">Cambiar color</button></div>` : ''}`;
+
+  document.querySelectorAll<HTMLElement>('[data-qcol]').forEach((b) => (b.onclick = async () => {
+    const c = b.dataset.qcol!, cur = coloresRapidos();
+    const nueva = cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c];
+    setRapidos(nueva); await meta.set('rapidos', nueva);
+    C.toast('Botones rápidos actualizados'); void colores();
+  }));
 
   const ok = document.getElementById('cc-ok');
   if (ok) ok.onclick = protegido(async () => {
@@ -145,8 +154,82 @@ export async function colores() {
     const afectados = M.datos.animales.filter((x) => !x.deleted_at && x.color === de);
     exigir(afectados.length, 'No hay animales con ese color');
     if (!confirm(`¿Cambiar "${de}" por "${a}" en ${afectados.length} animal(es)?`)) return;
-    const seq = await registrar(afectados.map((x) => ({ tabla: 'animales' as const, fila: { id: x.id, organizacion_id: S.orgId, color: a } as Fila })));
+    const seq = await registrar([
+      ...afectados.map((x) => ({ tabla: 'animales' as const, fila: { id: x.id, organizacion_id: S.orgId, color: a } as Fila })),
+      { tabla: 'auditoria_cambios' as const, fila: { id: uuid(), organizacion_id: S.orgId, fecha: new Date().toISOString().slice(0, 10), que: 'Colores', antes: de, despues: a, motivo: `Cambio de color en ${afectados.length} animal(es)`, deleted_at: null } as Fila },
+    ]);
     C.toast(`${afectados.length} animales ahora son ${a}`, async () => { await deshacerOp(seq); await C.cargar(); await C.pintar(); });
     await C.cargar(); await colores(); C.subir();
   });
+}
+
+export async function usuarios(cambiarOrg: (orgId: string, orgNombre: string, rol: string) => Promise<void>) {
+  const S = C.S!;
+  let orgs: { organizacion_id: string; rol: string; organizaciones?: { nombre: string } }[] = [];
+  let miembros: { user_id: string; email: string; rol: string; activo: boolean }[] = [];
+  let errMsg = '';
+  try {
+    const r1 = await supabase.from('miembros').select('organizacion_id, rol, organizaciones(nombre)').eq('user_id', S.userId).eq('activo', true);
+    if (r1.data) orgs = r1.data as any;
+    if (finanzas()) {
+      const r2 = await supabase.rpc('listar_miembros', { p_org: S.orgId });
+      if (r2.error) errMsg = r2.error.message; else if (r2.data) miembros = r2.data as any;
+    }
+  } catch { errMsg = 'Sin señal: conéctese a internet para ver o editar usuarios y ganaderías.'; }
+
+  $('#vista').innerHTML = `<button class="sec" data-ir="mas" style="margin-top:0">Volver a Más</button>
+  <h1>Usuarios y ganaderías</h1>
+  <div class="card"><b>Ganadería actual</b><p class="sub">${esc(S.orgNombre)} · su rol es <b>${esc(S.rol)}</b></p></div>
+  ${orgs.length > 1 ? `<h2>Cambiar de ganadería</h2>${orgs.map((o) => `<button class="fila ${o.organizacion_id === S.orgId ? 'on' : ''}" data-sw="${esc(o.organizacion_id)}" data-swn="${esc(o.organizaciones?.nombre ?? '')}" data-swr="${esc(o.rol)}"><span><b>${esc(o.organizaciones?.nombre ?? o.organizacion_id)}</b><br><span class="sub">Rol: ${esc(o.rol)}</span></span><b class="n">${o.organizacion_id === S.orgId ? 'Actual' : 'Entrar'}</b></button>`).join('')}` : ''}
+  <h2>Crear otra ganadería</h2>
+  <div class="card"><p class="sub">Cada ganadería tiene sus propias fincas, animales y usuarios totalmente aislados.</p>
+    ${campo('oname', 'Nombre de la ganadería', '', 'placeholder="Ej. Hacienda El Sol"')}
+    ${campo('ofinca', 'Primera finca', '', 'placeholder="Ej. Potrero Grande"')}
+    <div class="err" id="err-org" role="alert"></div><button class="pri" id="org-ok">Crear y entrar</button></div>
+  ${finanzas() ? `<h2>Miembros de ${esc(S.orgNombre)}</h2>
+    ${errMsg ? `<div class="aviso">${esc(errMsg)}</div>` : ''}
+    ${miembros.map((m) => `<div class="card"><div class="fila" style="border:0;padding:0;margin:0;box-shadow:none">
+      <span><b>${esc(m.email)}</b><br><span class="sub">${esc(m.rol)}${m.activo ? '' : ' · inactivo'}</span></span></div>
+      ${S.rol === 'propietario' && m.user_id !== S.userId ? `<div class="dos" style="margin-top:6px">
+        <select data-mrol="${esc(m.user_id)}">${['propietario', 'administrador', 'operario', 'consulta'].map((r) => `<option value="${r}" ${m.rol === r ? 'selected' : ''}>${r}</option>`).join('')}</select>
+        <button class="sec" data-mact="${esc(m.user_id)}" data-v="${m.activo ? '0' : '1'}" style="margin-top:0">${m.activo ? 'Desactivar' : 'Activar'}</button></div>` : ''}</div>`).join('')}
+    ${S.rol === 'propietario' ? `<div class="card"><b>Agregar usuario</b><p class="sub">El usuario debe haberse registrado primero con su correo.</p>
+      ${campo('uemail', 'Correo', '', 'type="email" placeholder="usuario@correo.com"')}
+      <label for="urol">Rol</label><select id="urol"><option value="operario">Operario (pesar, chapetas, traslados, bajas, registros)</option><option value="administrador">Administrador (todo excepto usuarios)</option><option value="consulta">Consulta (solo ver)</option><option value="propietario">Propietario</option></select>
+      <div class="err" id="err-usr" role="alert"></div><button class="pri" id="uadd">Agregar a esta ganadería</button></div>` : ''}` : ''}`;
+
+  document.querySelectorAll<HTMLElement>('[data-sw]').forEach((b) => (b.onclick = () => {
+    if (b.dataset.sw === S.orgId) return;
+    void cambiarOrg(b.dataset.sw!, b.dataset.swn!, b.dataset.swr!);
+  }));
+  const orgOk = document.getElementById('org-ok');
+  if (orgOk) orgOk.onclick = async () => {
+    const err = $('#err-org'); err.textContent = '';
+    try {
+      const n = $<HTMLInputElement>('#oname').value.trim(), f = $<HTMLInputElement>('#ofinca').value.trim();
+      exigir(n && f, 'Escriba el nombre de la ganadería y su primera finca');
+      const { data, error } = await supabase.rpc('crear_organizacion', { p_nombre: n, p_finca: f });
+      if (error || !data) throw new Error(error?.message ?? 'No se pudo crear la ganadería');
+      await cambiarOrg(String(data), n, 'propietario');
+    } catch (e) { err.textContent = (e as Error).message; }
+  };
+  document.querySelectorAll<HTMLSelectElement>('[data-mrol]').forEach((sel) => (sel.onchange = async () => {
+    const { error } = await supabase.from('miembros').update({ rol: sel.value }).eq('organizacion_id', S.orgId).eq('user_id', sel.dataset.mrol!);
+    if (error) C.toast('Error: ' + error.message); else { C.toast('Rol actualizado'); void usuarios(cambiarOrg); }
+  }));
+  document.querySelectorAll<HTMLElement>('[data-mact]').forEach((b) => (b.onclick = async () => {
+    const { error } = await supabase.from('miembros').update({ activo: b.dataset.v === '1' }).eq('organizacion_id', S.orgId).eq('user_id', b.dataset.mact!);
+    if (error) C.toast('Error: ' + error.message); else { C.toast('Estado actualizado'); void usuarios(cambiarOrg); }
+  }));
+  const uadd = document.getElementById('uadd');
+  if (uadd) uadd.onclick = async () => {
+    const err = $('#err-usr'); err.textContent = '';
+    try {
+      const email = $<HTMLInputElement>('#uemail').value.trim(), rol = $<HTMLSelectElement>('#urol').value;
+      exigir(email, 'Escriba el correo del usuario');
+      const { error } = await supabase.rpc('agregar_miembro', { p_org: S.orgId, p_email: email, p_rol: rol });
+      if (error) throw new Error(error.message);
+      C.toast(`Usuario agregado: ${email}`); void usuarios(cambiarOrg);
+    } catch (e) { err.textContent = (e as Error).message; }
+  };
 }

@@ -7,7 +7,7 @@ import { disponibles, aCent } from './modelo.ts';
 import { calcularEstadisticas, kgo, dec2 } from './movimientos.ts';
 
 interface Bloque { detId: string; fincaId: string; n: string; peso: string }
-const nueva = () => ({ destino: '', nombre: '', fecha: hoy(), doc: '', modo: 'chapeta' as 'chapeta' | 'bloque', items: [] as { id: string; peso: string }[], bloques: [] as Bloque[], precios: {} as Record<string, string>, q: '', det: '' });
+const nueva = () => ({ destino: '', nombre: '', fecha: hoy(), doc: '', modo: 'chapeta' as 'chapeta' | 'bloque', items: [] as { id: string; peso: string }[], bloques: [] as Bloque[], precios: {} as Record<string, string>, q: '', det: '', manejoId: '' });
 let W = nueva();
 const protegido = (fn: () => void | Promise<void>) => async () => { try { document.querySelectorAll('.err').forEach((m) => (m.textContent = '')); await fn(); } catch (e) { const m = $('.err'); if (m) { m.textContent = (e as Error).message; m.scrollIntoView({ block: 'center' }); } else alert((e as Error).message); } };
 const pesoSugerido = (id: string) => { const p = (C.M!.datos.pesajes ?? []).filter((x) => x.animal_id === id && !x.deleted_at).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).at(-1); return p ? String(p.peso_kg) : String(C.M!.porId.get(id)?.pesoIngreso ?? ''); };
@@ -43,16 +43,20 @@ function armarLineas() {
 }
 const catsEnCarro = () => [...new Set([...W.items.map((i) => C.M!.porId.get(i.id)?.cat), ...W.bloques.map((b) => C.M!.detalles.find((d) => d.id === b.detId)?.cat)].filter(Boolean) as string[])];
 
-export async function vender() {
+export async function vender(manejoId?: string) {
   if (!finanzas()) { $('#vista').innerHTML = '<h1>Vender</h1><div class="aviso">Solo el propietario y el administrador registran ventas.</div>'; return; }
+  if (manejoId !== undefined) W.manejoId = manejoId;
   const M = C.M!, fincas = M.datos.fincas.filter((f) => !f.deleted_at);
-  const enCarro = new Set(W.items.map((i) => i.id)), disp = disponibles(M).filter((a) => !enCarro.has(a.id));
-  const res = D.buscarAnimales(disp.map((a) => ({ ...a, estado: 'Disponible' })), { numero: W.q }).slice(0, W.q ? 12 : 0) as unknown as typeof disp;
+  const grupos = M.datos.lotesManejo.filter((l) => !l.deleted_at);
+  if (W.manejoId && !grupos.some((g) => g.id === W.manejoId)) W.manejoId = '';
+  const enGrupo = W.manejoId ? new Set(M.datos.loteManejoItems.filter((i) => !i.deleted_at && i.lote_manejo_id === W.manejoId && i.animal_id).map((i) => String(i.animal_id))) : null;
+  const enCarro = new Set(W.items.map((i) => i.id)), disp = disponibles(M).filter((a) => !enCarro.has(a.id) && (!enGrupo || enGrupo.has(a.id)));
+  const res = D.buscarAnimales(disp.map((a) => ({ ...a, estado: 'Disponible' })), { numero: W.q }).slice(0, W.q || enGrupo ? 60 : 0) as unknown as typeof disp;
   const bloques = M.detalles.filter((d) => d.saldo.sinChapeta > 0 && d.kg >= 0);
   $('#vista').innerHTML = `<h1>Vender</h1><button class="sec" data-ir="ventas" style="margin-top:0">Ver historial de ventas</button>
   <div class="card"><label for="vd">Comprador o destino</label><input id="vd" autocomplete="off" value="${esc(W.destino)}" placeholder="Ej.: Bogotá 19Nov26"><div class="dos"><div><label for="vf">Fecha</label><input id="vf" type="date" value="${esc(W.fecha)}"></div><div><label for="vg">Guía (opcional)</label><input id="vg" autocomplete="off" value="${esc(W.doc)}"></div></div></div>
   <div class="chips"><button data-modo="chapeta" class="${W.modo === 'chapeta' ? 'on' : ''}">Por chapeta</button><button data-modo="bloque" class="${W.modo === 'bloque' ? 'on' : ''}">En bloque (sin chapeta)</button></div>
-  ${W.modo === 'chapeta' ? `<label for="vq">Buscar chapeta (use ? por letra ilegible)</label><input id="vq" autocomplete="off" autocapitalize="off" value="${esc(W.q)}"><div id="vres">${res.map((a) => `<button class="fila" data-add="${esc(a.id)}"><span class="arete">${esc(a.numero)}</span><span>${esc(a.color)} · ${esc(a.cat)}<br><span class="sub">${esc(a.lote)}</span></span><b class="n">+ Agregar</b></button>`).join('') || (W.q ? '<p class="sub">Sin coincidencias.</p>' : '')}</div>`
+  ${W.modo === 'chapeta' ? `${grupos.length ? `<label>Mostrar lote de manejo</label><div class="chips">${['', ...grupos.map((g) => g.id)].map((id) => `<button type="button" data-vm="${esc(id)}" class="${W.manejoId === id ? 'on' : ''}">${esc(id ? String(grupos.find((g) => g.id === id)!.nombre) : 'Todos')}</button>`).join('')}</div>` : ''}<label for="vq">Buscar chapeta (use ? por letra ilegible)</label><input id="vq" autocomplete="off" autocapitalize="off" value="${esc(W.q)}"><div id="vres">${res.map((a) => `<button class="fila" data-add="${esc(a.id)}"><span class="arete">${esc(a.numero)}</span><span>${esc(a.color)} · ${esc(a.cat)}<br><span class="sub">${esc(a.lote)}</span></span><b class="n">+ Agregar</b></button>`).join('') || (W.q || enGrupo ? '<p class="sub">Sin coincidencias.</p>' : '')}</div>`
   : `<p class="sub">Elija el lote del que salen las cabezas sin chapeta.</p>${bloques.map((d) => `<button class="fila ${W.det === d.id ? 'on' : ''}" data-det="${esc(d.id)}"><span>${esc(d.lote)} · ${esc(d.cat)}<br><span class="sub">${d.saldo.sinChapeta} sin chapeta · ${plata(d.saldo.valorSinChapeta)}</span></span><b class="n">${d.saldo.sinChapeta}</b></button>`).join('') || '<p class="sub">No hay cabezas sin chapeta.</p>'}
   ${W.det ? (() => { const d = M.detalles.find((x) => x.id === W.det)!, fs = [...(M.bloque.get(W.det) ?? [])].filter(([, n]) => n > 0); return `<div class="card"><b>${esc(d.lote)} · ${esc(d.cat)}</b>${fs.length > 1 ? `<label>Finca de salida</label><select id="bf">${fs.map(([f, n]) => `<option value="${esc(f)}">${esc(M.fincaNombre(f))} (${n})</option>`).join('')}</select>` : ''}<div class="dos"><div><label>Cabezas</label><input id="bn" inputmode="numeric" autocomplete="off"></div><div><label>Peso total (kg)</label><input id="bp" inputmode="decimal" autocomplete="off"></div></div><div class="err" role="alert"></div><button class="pri" id="badd">Agregar al carro</button></div>`; })() : ''}`}
   <h2>En esta venta</h2><div id="carro"></div><div id="precios"></div><div id="resumen"></div><div class="err" role="alert"></div>
@@ -61,6 +65,7 @@ export async function vender() {
   const leer = () => { W.destino = $<HTMLInputElement>('#vd').value; W.fecha = $<HTMLInputElement>('#vf').value; W.doc = $<HTMLInputElement>('#vg').value; };
   document.querySelectorAll<HTMLInputElement>('#vd,#vf,#vg').forEach((e) => (e.oninput = leer));
   document.querySelectorAll<HTMLElement>('[data-modo]').forEach((b) => (b.onclick = () => { leer(); W.modo = b.dataset.modo as 'chapeta' | 'bloque'; void vender(); }));
+  document.querySelectorAll<HTMLElement>('[data-vm]').forEach((b) => (b.onclick = () => { leer(); W.manejoId = b.dataset.vm!; void vender(); }));
   const q = document.getElementById('vq') as HTMLInputElement | null; if (q) q.oninput = () => { W.q = q.value; leer(); void vender().then(() => { const n = $<HTMLInputElement>('#vq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); };
   document.querySelectorAll<HTMLElement>('[data-add]').forEach((b) => (b.onclick = () => { leer(); W.items.push({ id: b.dataset.add!, peso: pesoSugerido(b.dataset.add!) }); W.q = ''; void vender(); }));
   document.querySelectorAll<HTMLElement>('[data-det]').forEach((b) => (b.onclick = () => { leer(); W.det = b.dataset.det!; void vender(); }));

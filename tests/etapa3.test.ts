@@ -27,7 +27,8 @@ const base = (): Datos => ({
     { id: 'a2', organizacion_id: 'o1', detalle_categoria_id: 'd1', finca_inicial_id: 'f1', numero: '102', color: 'Rojo', categoria: 'ML', peso_ingreso: 250, costo_ingreso: 2000000, deleted_at: null },
     { id: 'a3', organizacion_id: 'o1', detalle_categoria_id: 'd2', finca_inicial_id: 'f1', numero: 'C-1', color: 'Blanco', categoria: 'HL', peso_ingreso: 38, costo_ingreso: 0, deleted_at: null },
   ],
-  ventas: [], ventaDet: [], bajas: [], traslados: [], pesajes: [], gastos: [], registros: [], fotos: [],
+  ventas: [], ventaDet: [], bajas: [], traslados: [], pesajes: [], gastos: [], registros: [],
+  lotesManejo: [], loteManejoItems: [], abonos: [], auditoria: [], fotos: [],
 });
 
 test('traslados actualizan finca de chapeta y bloque por finca', () => {

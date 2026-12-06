@@ -39,10 +39,15 @@ SELECT sincronizar(jsonb_build_array(
 ));
 SELECT igual((SELECT nombre FROM categorias WHERE id=i('cat_mc')), 'Macho de ceba', 'reactivación de categoría');
 
--- Operario puede registrar bajas, traslados y registros, pero no gastos ni fincas
+-- Operario puede registrar bajas, traslados, registros y nacimientos ($0), pero no gastos ni fincas
 SET test.uid = '00000000-0000-0000-0000-00000000000c';
 SELECT sincronizar(jsonb_build_array(
   jsonb_build_object('tabla','registros','fila',jsonb_build_object('id',gen_random_uuid(),'organizacion_id',i('org'),'finca_id',i('f1'),'fecha','2026-12-03','tipo','Leche','descripcion','Ordeño mañana','cantidad',45))
+));
+INSERT INTO ids SELECT k, gen_random_uuid() FROM unnest(ARRAY['op_nl','op_nd']) k;
+SELECT sincronizar(jsonb_build_array(
+  jsonb_build_object('tabla','compras_lote','fila',jsonb_build_object('id',i('op_nl'),'organizacion_id',i('org'),'finca_id',i('f1'),'nombre_lote','Nacimientos 2026','fecha_compra','2026-12-04','flete_total',0)),
+  jsonb_build_object('tabla','compra_detalle_categoria','fila',jsonb_build_object('id',i('op_nd'),'organizacion_id',i('org'),'compra_lote_id',i('op_nl'),'categoria','ML','cabezas_compradas',1,'kg_totales_compra',0,'precio_kg_compra',0,'flete_asignado',0,'precio_kg_finca',0,'valor_total_compra',0))
 ));
 SELECT debe_fallar($q$INSERT INTO gastos (organizacion_id,fecha,tipo,valor) VALUES (i('org'),'2026-12-03','Sal',50000)$q$, 'row-level security');
 SELECT debe_fallar($q$INSERT INTO fincas (organizacion_id,nombre) VALUES (i('org'),'Finca Operario')$q$, 'row-level security');

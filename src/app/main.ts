@@ -3,7 +3,7 @@ import { supabase } from '../supabase.ts';
 import { comprimirArchivo } from '../comprimir_navegador.ts';
 import { crearEnlaces, filaFoto } from '../fotos.ts';
 import { db, meta, registrar, uuid, deshacerOp, TABLAS, type Fila } from './db.ts';
-import { armar, aCent, disponibles, gdpAnimal, type AnimalV, type Modelo } from './modelo.ts';
+import { armar, aCent, disponibles, gdpAnimal, coloresRapidos, setRapidos, type AnimalV, type Modelo } from './modelo.ts';
 import { sincronizar, pendientes, esRed, guardarFotoLocal } from './sync.ts';
 import { $, esc, nf, plata, kgs, hoy, num, hace } from './util.ts';
 import { C, finanzas, type Sesion } from './contexto.ts';
@@ -11,9 +11,10 @@ import { compra, accionesLote } from './compra.ts';
 import { vender, ventas, venta } from './venta.ts';
 import { bajas, htmlBajaAnimal, activarBajaAnimal } from './bajas.ts';
 import { traslados, htmlTrasladosAnimal, activarTrasladosAnimal } from './traslados.ts';
-import { gastos, registros } from './registros.ts';
-import { config, colores } from './config.ts';
+import { gastos, registros, cambios } from './registros.ts';
+import { config, colores, usuarios } from './config.ts';
 import { movimientos, calcularEstadisticas, kgo, dec2 } from './movimientos.ts';
+import { manejo, htmlLoteManejoAnimal, activarLoteManejoAnimal } from './manejo.ts';
 
 // ---------- utilidades ----------
 const ico = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -35,16 +36,16 @@ function toast(m: string, deshacer?: () => void | Promise<void>) {
 
 // ---------- estado ----------
 let S: Sesion | null = null, M: Modelo | null = null;
-let V: { p: string; id?: string; f: { numero: string; color: string; min: string; max: string; finca: string }; agotados: boolean; pesar: boolean } =
+let V: { p: string; id?: string; manejoId?: string; f: { numero: string; color: string; min: string; max: string; finca: string }; agotados: boolean; pesar: boolean } =
   { p: 'inicio', f: { numero: '', color: '', min: '', max: '', finca: '' }, agotados: false, pesar: false };
 const puede = () => !!S && ['propietario', 'administrador', 'operario'].includes(S.rol);
 const enlaces = crearEnlaces(supabase as any);
 
 async function cargar(): Promise<Modelo> {
   const g = (t: string) => db.table(t).toArray() as Promise<Fila[]>;
-  const [fincas, categorias, compras, detalles, animales, ventas, ventaDet, bajas, traslados, pesajes, gastos, registros, fotos] = (await Promise.all(
-    ['fincas', 'categorias', 'compras_lote', 'compra_detalle_categoria', 'animales', 'ventas', 'venta_detalle', 'bajas', 'traslados', 'pesajes_control', 'gastos', 'registros', 'fotos'].map(g))) as Fila[][] as [Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[]];
-  return (C.M = M = armar({ fincas, categorias, compras, detalles, animales, ventas, ventaDet, bajas, traslados, pesajes, gastos, registros, fotos }));
+  const [fincas, categorias, compras, detalles, animales, ventas, ventaDet, bajas, traslados, pesajes, gastos, registros, lotesManejo, loteManejoItems, abonos, auditoria, fotos] = (await Promise.all(
+    ['fincas', 'categorias', 'compras_lote', 'compra_detalle_categoria', 'animales', 'ventas', 'venta_detalle', 'bajas', 'traslados', 'pesajes_control', 'gastos', 'registros', 'lotes_manejo', 'lote_manejo_items', 'abonos_gasto', 'auditoria_cambios', 'fotos'].map(g))) as Fila[][] as [Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[], Fila[]];
+  return (C.M = M = armar({ fincas, categorias, compras, detalles, animales, ventas, ventaDet, bajas, traslados, pesajes, gastos, registros, lotesManejo, loteManejoItems, abonos, auditoria, fotos }));
 }
 const ir = (p: string, extra: Partial<typeof V> = {}) => { Object.assign(V, extra, { p }); void pintar(); scrollTo(0, 0); };
 
@@ -62,13 +63,29 @@ async function pantallaIngreso(msg = '') {
     const { data, error } = await supabase.auth.signInWithPassword({ email: $<HTMLInputElement>('#em').value.trim(), password: $<HTMLInputElement>('#pw').value });
     if (error || !data.user) { err.textContent = esRed(error) ? 'Sin señal: la primera vez necesita internet.' : 'Correo o contraseña incorrectos.'; return; }
     const { data: mi, error: e2 } = await supabase.from('miembros').select('organizacion_id, rol, activo, organizaciones(nombre)').eq('user_id', data.user.id).eq('activo', true);
-    if (e2 || !mi?.length) { err.textContent = 'Su usuario no pertenece a ninguna ganadería. Pídale al propietario que lo agregue.'; await supabase.auth.signOut(); return; }
+    if (e2) { err.textContent = 'No se pudo consultar sus ganaderías.'; await supabase.auth.signOut(); return; }
+    if (!mi?.length) {
+      $('#vista').innerHTML = `<h1>Bienvenido</h1><p class="sub">Su usuario aún no pertenece a ninguna ganadería. Cree la suya o pídale a un propietario que lo agregue con su correo (${esc(data.user.email ?? '')}).</p>
+      <div class="card">${campoOrg()}</div><button class="sec" data-salir-login>Usar otro correo</button>`;
+      $('[data-salir-login]').onclick = async () => { await supabase.auth.signOut(); await pantallaIngreso(); };
+      $('#org-crear').onclick = async () => {
+        const errO = $('#err-org-init'); errO.textContent = '';
+        const nom = $<HTMLInputElement>('#ino').value.trim(), fin = $<HTMLInputElement>('#inf').value.trim();
+        if (!nom || !fin) { errO.textContent = 'Escriba el nombre de la ganadería y de su primera finca.'; return; }
+        const { data: oid, error: e3 } = await supabase.rpc('crear_organizacion', { p_nombre: nom, p_finca: fin });
+        if (e3 || !oid) { errO.textContent = e3?.message ?? 'No se pudo crear la ganadería'; return; }
+        C.S = S = { email: data.user.email ?? '', orgId: String(oid), orgNombre: nom, rol: 'propietario', userId: data.user.id };
+        await meta.set('sesion', S); void navigator.storage?.persist?.(); await entrar(true);
+      };
+      return;
+    }
     const m: any = mi[0];
     C.S = S = { email: data.user.email ?? '', orgId: m.organizacion_id, orgNombre: m.organizaciones?.nombre ?? '', rol: m.rol, userId: data.user.id };
     await meta.set('sesion', S); void navigator.storage?.persist?.();
     await entrar(true);
   };
 }
+const campoOrg = () => `<label for="ino">Nombre de su ganadería</label><input id="ino" placeholder="Ej. Ganadería El Roble"><label for="inf">Primera finca</label><input id="inf" placeholder="Ej. San Carlos"><div class="err" id="err-org-init" role="alert"></div><button class="pri" id="org-crear">Crear mi ganadería</button>`;
 
 async function entrar(primera: boolean) {
   $('#vista').innerHTML = `<p class="sub">${primera ? 'Descargando los datos de la ganadería…' : 'Abriendo…'}</p>`;
@@ -81,8 +98,8 @@ async function refrescar() { await cargar(); if (!document.activeElement || !(do
 // ---------- pintar ----------
 async function pintar() {
   if (!S || !M) return;
-  const marca = ({ animal: 'buscar', lote: 'lotes', ventas: 'vender', venta: 'vender', compra: 'comprar',
-    movimientos: 'inicio', bajas: 'mas', traslados: 'mas', gastos: 'mas', registros: 'mas', config: 'mas', colores: 'mas' } as Record<string, string>)[V.p] ?? V.p;
+  const marca = ({ animal: 'buscar', lote: 'lotes', manejo: 'lotes', ventas: 'vender', venta: 'vender', compra: 'comprar',
+    movimientos: 'inicio', bajas: 'mas', traslados: 'mas', gastos: 'mas', registros: 'mas', config: 'mas', colores: 'mas', cambios: 'mas', usuarios: 'mas' } as Record<string, string>)[V.p] ?? V.p;
   const items: [string, string][] = [['inicio', 'Inicio'], ['buscar', 'Buscar'], ['lotes', 'Lotes'], ...(finanzas() ? [['vender', 'Vender'], ['comprar', 'Comprar']] as [string, string][] : []), ['mas', 'Más']];
   $('nav').innerHTML = items.map(([p, t]) =>
     `<button data-ir="${p}" class="${marca === p ? 'on' : ''}">${(I as any)[p] ?? ico('<circle cx="12" cy="12" r="4"/>')}<span>${t}</span></button>`).join('');
@@ -116,16 +133,18 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
 
   async buscar() {
     const m = M!, f = V.f, disp = disponibles(m);
-    const colores = [...disp.reduce((mp, a) => mp.set(a.color, (mp.get(a.color) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]).slice(0, 10).map((c) => c[0]);
+    const presentes = new Set(disp.map((a) => a.color)), rap = coloresRapidos();
+    const quick = rap.filter((c) => presentes.has(c)), hayOtros = [...presentes].some((c) => !rap.includes(c));
     const fincas = m.datos.fincas.filter((x) => !x.deleted_at);
     $('#vista').innerHTML = `<h1>${V.pesar ? 'Pesar: busque el animal' : 'Buscar en la manga'}</h1>
     <div class="dos"><div><label for="bn">Chapeta</label><input id="bn" value="${esc(f.numero)}" autocomplete="off" autocapitalize="off" placeholder="12-4"></div><div><label>&nbsp;</label><button type="button" data-q>? por letra ilegible</button></div></div>
-    <label>Color</label><div class="chips">${colores.map((c) => `<button type="button" data-col="${esc(c)}" class="${f.color.toLowerCase() === c.toLowerCase() ? 'on' : ''}">${esc(c)}</button>`).join('')}</div>
+    <label>Color</label><div class="chips">${[...quick, ...(hayOtros ? ['*'] : [])].map((c) => `<button type="button" data-col="${esc(c)}" class="${f.color.toLowerCase() === c.toLowerCase() ? 'on' : ''}">${esc(c === '*' ? 'Otros' : c)}</button>`).join('')}</div>
     <div class="dos"><div><label for="bmin">Peso mín.</label><input id="bmin" inputmode="decimal" value="${esc(f.min)}"></div><div><label for="bmax">Peso máx.</label><input id="bmax" inputmode="decimal" value="${esc(f.max)}"></div></div>
     ${fincas.length > 1 ? `<label for="bf">Finca</label><select id="bf"><option value="">Todas</option>${fincas.map((x) => `<option value="${esc(x.id)}" ${f.finca === x.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}
     <div id="res"></div>`;
     const res = () => {
-      const r = D.buscarAnimales(disp.map((a) => ({ ...a, fincaId: a.fincaId, estado: 'Disponible' })), { numero: f.numero, color: f.color || undefined, pesoMin: f.min ? num(f.min) : undefined, pesoMax: f.max ? num(f.max) : undefined, fincaId: f.finca || undefined });
+      const lista = f.color === '*' ? disp.filter((a) => !rap.includes(a.color)) : disp;
+      const r = D.buscarAnimales(lista.map((a) => ({ ...a, fincaId: a.fincaId, estado: 'Disponible' })), { numero: f.numero, color: f.color && f.color !== '*' ? f.color : undefined, pesoMin: f.min ? num(f.min) : undefined, pesoMax: f.max ? num(f.max) : undefined, fincaId: f.finca || undefined });
       $('#res').innerHTML = `<p class="sub">${r.length} coincidencia${r.length === 1 ? '' : 's'}${r.length > 60 ? ' (se muestran 60)' : ''}</p>` + r.slice(0, 60).map((a) => fila(a as unknown as AnimalV)).join('');
     };
     res();
@@ -147,11 +166,12 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
     ${g.aviso ? `<div class="aviso">${esc(g.aviso)}</div>` : ''}
     ${puede() && a.estado === 'Disponible' ? `<h2>Pesar</h2><div class="card"><div class="dos"><div><label for="pk">Peso (kg)</label><input id="pk" inputmode="decimal" autocomplete="off" ${V.pesar ? 'autofocus' : ''}></div><div><label for="pf">Fecha</label><input id="pf" type="date" value="${hoy()}"></div></div><div class="err" role="alert"></div><button class="pri" data-guardar-peso>Guardar peso</button></div>` : ''}
     <h2>Pesajes (${pes.length})</h2>${pes.map((p) => `<div class="par"><span>${p.fecha}</span><b>${kgs(p.kg)}</b></div>`).join('') || '<p class="sub">Todavía no hay pesajes.</p>'}
+    ${htmlLoteManejoAnimal(a)}
     ${htmlTrasladosAnimal(a)}
     ${regs.length ? `<h2>Registros (${regs.length})</h2>${regs.map((r) => `<div class="par"><span>${esc(r.fecha)} · ${esc(r.tipo)}</span><b>${esc(r.descripcion)}</b></div>`).join('')}` : ''}
     ${htmlBajaAnimal(a)}
     <h2>Fotos</h2><div id="galeria" class="galeria"></div>${puede() ? `<label class="boton pri">${I.foto}&nbsp;Tomar foto<input type="file" accept="image/*" capture="environment" data-foto="animal:${esc(a.id)}" hidden></label>` : ''}<div class="err" id="errfoto" role="alert"></div>`;
-    activarTrasladosAnimal(a); activarBajaAnimal(a);
+    activarLoteManejoAnimal(a); activarTrasladosAnimal(a); activarBajaAnimal(a);
     await galeria({ animal_id: a.id });
     const gp = $('[data-guardar-peso]'); if (gp) gp.onclick = async () => {
       const err = $('.err'); const kg = num($<HTMLInputElement>('#pk').value), fecha = $<HTMLInputElement>('#pf').value;
@@ -166,7 +186,7 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
     const m = M!, por = new Map<string, { nombre: string; fecha: string; comp: number; disp: number; valor: number }>();
     for (const d of m.detalles) { const x = por.get(d.loteId) ?? { nombre: d.lote, fecha: d.fecha, comp: 0, disp: 0, valor: 0 }; x.comp += d.comprados; x.disp += d.saldo.disponibles; x.valor += d.saldo.valor; por.set(d.loteId, x); }
     const l = [...por].filter(([, x]) => V.agotados || x.disp > 0).sort((a, b) => b[1].fecha.localeCompare(a[1].fecha));
-    $('#vista').innerHTML = `<h1>Lotes de compra</h1><div class="chips"><button data-ag="0" class="${V.agotados ? '' : 'on'}">Con inventario</button><button data-ag="1" class="${V.agotados ? 'on' : ''}">Todos</button></div>
+    $('#vista').innerHTML = `<h1>Lotes de compra</h1><button class="sec" data-ir="manejo" style="margin-top:0">Lotes de manejo (Cabeza / Medio / Cola)</button><div class="chips" style="margin-top:8px"><button data-ag="0" class="${V.agotados ? '' : 'on'}">Con inventario</button><button data-ag="1" class="${V.agotados ? 'on' : ''}">Todos</button></div>
     ${l.map(([id, x]) => `<button class="fila" data-l="${esc(id)}"><span>${esc(x.nombre)}<br><span class="sub">${x.fecha} · compradas ${x.comp} · ${plata(x.valor)}</span></span><b class="n">${x.disp}</b></button>`).join('') || '<p class="sub">No hay lotes.</p>'}`;
   },
 
@@ -198,7 +218,7 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
   },
 
   async comprar() { await compra(); },
-  async vender() { await vender(); },
+  async vender() { await vender(V.manejoId); V.manejoId = undefined; },
   async ventas() { await ventas(); },
   async venta() { await venta(V.id!); },
   async bajas() { await bajas(); },
@@ -208,6 +228,9 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
   async config() { await config(); },
   async movimientos() { await movimientos(); },
   async colores() { await colores(); },
+  async manejo() { await manejo(V.id); },
+  async cambios() { await cambios(); },
+  async usuarios() { await usuarios(cambiarOrg); },
 
   async mas() {
     const p = await pendientes(), ult = await meta.get<string>('ultima_sync');
@@ -219,10 +242,12 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
     <h2>Operaciones</h2>
     <div class="dos"><button class="sec" data-ir="traslados" style="margin-top:0">Traslados</button><button class="sec" data-ir="bajas" style="margin-top:0">Bajas</button></div>
     <div class="dos" style="margin-top:8px"><button class="sec" data-ir="gastos" style="margin-top:0">Gastos</button><button class="sec" data-ir="registros" style="margin-top:0">Registros</button></div>
+    <div class="dos" style="margin-top:8px"><button class="sec" data-ir="manejo" style="margin-top:0">Lotes de manejo</button><button class="sec" data-ir="cambios" style="margin-top:0">Bitácora de cambios</button></div>
     <button class="sec" data-ir="ventas">Historial de ventas</button>
     <button class="sec" data-ir="movimientos">Movimientos de inventario</button>
     <div class="dos" style="margin-top:8px"><button class="sec" data-ir="config" style="margin-top:0">Fincas y categorías</button><button class="sec" data-ir="colores" style="margin-top:0">Colores</button></div>
-    <div class="card" style="margin-top:12px"><b>Respaldo</b><p class="sub">Guarda en un archivo todo lo que hay en este celular.</p><button class="sec" data-respaldo>Descargar respaldo</button></div>
+    <button class="sec" data-ir="usuarios">Usuarios y ganaderías</button>
+    <div class="card" style="margin-top:12px"><b>Respaldo y deshacer</b><p class="sub">Guarda en un archivo todo lo que hay en este celular.</p><div class="dos"><button class="sec" data-respaldo style="margin-top:0">Respaldo</button><button class="sec" data-desh-ult style="margin-top:0">Deshacer último</button></div></div>
     <button class="sec" data-salir>Cerrar sesión</button>`;
   },
 };
@@ -255,9 +280,9 @@ function ampliar(url: string) { const o = document.createElement('div'); o.class
 
 // ---------- eventos ----------
 document.addEventListener('click', async (ev) => {
-  const t = (ev.target as HTMLElement).closest<HTMLElement>('[data-ir],[data-a],[data-l],[data-ag],[data-sync],[data-pesar],[data-ruta],[data-salir],[data-respaldo],[data-reingreso],[data-reintentar],[data-descartar],[data-reintentar-foto],[data-descartar-foto]');
+  const t = (ev.target as HTMLElement).closest<HTMLElement>('[data-ir],[data-a],[data-l],[data-ag],[data-sync],[data-pesar],[data-ruta],[data-salir],[data-respaldo],[data-desh-ult],[data-reingreso],[data-reintentar],[data-descartar],[data-reintentar-foto],[data-descartar-foto]');
   if (!t || !S) return; const d = t.dataset;
-  if (d.ir) ir(d.ir, { pesar: false }); else if (d.a) ir('animal', { id: d.a }); else if (d.l) ir('lote', { id: d.l });
+  if (d.ir) ir(d.ir, { id: undefined, pesar: false }); else if (d.a) ir('animal', { id: d.a }); else if (d.l) ir('lote', { id: d.l });
   else if (d.ag !== undefined) ir('lotes', { agotados: d.ag === '1' }); else if (d.pesar !== undefined) ir('buscar', { pesar: true });
   else if (d.ruta && d.url) ampliar(d.url);
   else if (d.sync !== undefined) { t.textContent = 'Sincronizando…'; const r = await sincronizar(); await cargar(); toast(r.error ? 'Error: ' + r.error : r.sinRed ? 'Sin señal: queda pendiente' : `Listo: ${r.subidas} subidas, ${r.bajadas} nuevas${r.conflictos ? ', ' + r.conflictos + ' con problema' : ''}`); await pintar(); }
@@ -266,6 +291,11 @@ document.addEventListener('click', async (ev) => {
   else if (d.reintentarFoto) { await db._fotos.update(d.reintentarFoto, { estado: 'pendiente', error: undefined }); await pintar(); }
   else if (d.descartarFoto) { if (confirm('¿Descartar esta foto?')) { await db._fotos.delete(d.descartarFoto); await pintar(); } }
   else if (d.respaldo !== undefined) await respaldo();
+  else if (d.deshUlt !== undefined) {
+    const ult = (await db._outbox.where('estado').equals('pendiente').sortBy('seq')).at(-1);
+    if (!ult) toast('No hay ningún cambio pendiente por deshacer');
+    else { await deshacerOp(ult.seq!); await cargar(); await pintar(); toast('Último registro deshecho'); }
+  }
   else if (d.reingreso !== undefined) { await pantallaIngreso(); }
   else if (d.salir !== undefined) await salir();
 });
@@ -285,8 +315,17 @@ async function salir() {
   await Promise.all([...TABLAS, '_outbox', '_cursor', '_fotos', '_meta'].map((t) => db.table(t).clear())); C.S = S = null; C.M = M = null; await pantallaIngreso();
 }
 
+async function cambiarOrg(orgId: string, orgNombre: string, rol: string) {
+  const p = await pendientes();
+  if (p.total + p.conflictos > 0 && !confirm(`Hay ${p.total + p.conflictos} registros sin subir en ${S!.orgNombre}. ¿Cambiar de ganadería de todos modos?`)) return;
+  await Promise.all([...TABLAS, '_outbox', '_cursor', '_fotos'].map((t) => db.table(t).clear()));
+  C.S = S = { ...S!, orgId, orgNombre, rol };
+  await meta.set('sesion', S); await entrar(true);
+}
+
 // ---------- arranque ----------
 async function iniciar() {
+  setRapidos((await meta.get<string[]>('rapidos')) ?? null);
   C.S = S = (await meta.get<Sesion>('sesion')) ?? null;
   if (!S) return pantallaIngreso();
   await entrar(false);

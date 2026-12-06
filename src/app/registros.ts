@@ -8,7 +8,7 @@ import { aCent, disponibles, fincasActivas, catsActivas, coloresSugeridos, type 
 const TIPOS_GASTO = ['Sanidad', 'Sal', 'Pasto', 'Jornales', 'Flete', 'Comisión', 'Otro'];
 const TIPOS_REG = ['Sanidad', 'Parto', 'Leche', 'Potrero', 'Nota'] as const;
 
-let G = { fecha: hoy(), tipo: 'Sanidad', otro: '', valor: '', nota: '', fincaId: '', loteId: '', ventaId: '', filtro: '' };
+let G = { modo: 'gasto' as 'gasto' | 'abono', fecha: hoy(), tipo: 'Sanidad', otro: '', valor: '', nota: '', fincaId: '', loteId: '', ventaId: '', filtro: '' };
 let R = { tipo: 'Sanidad' as (typeof TIPOS_REG)[number], fecha: hoy(), desc: '', cant: '', fincaId: '', animalId: '', q: '',
   filtro: '', sumarInv: true, criaCat: 'HL', criaNum: '', criaPeso: '', criaColor: '' };
 
@@ -16,37 +16,50 @@ export async function gastos() {
   const M = C.M!, S = C.S!;
   const fincas = fincasActivas(M), lotes = [...new Map(M.detalles.map((d) => [d.loteId, d.lote])).entries()];
   const ventas = M.datos.ventas.filter((v) => !v.deleted_at).sort((a, b) => String(b.fecha_venta).localeCompare(String(a.fecha_venta)));
-  const todos = M.datos.gastos.filter((g) => !g.deleted_at).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id.localeCompare(a.id));
-  const lista = G.filtro ? todos.filter((g) => g.tipo === G.filtro) : todos;
-  const res = D.resumirGastos(lista.map((g) => ({ tipo: String(g.tipo), valor: aCent(g.valor) })));
-  const tiposPresentes = [...new Set(todos.map((g) => String(g.tipo)))];
+  const todosG = M.datos.gastos.filter((g) => !g.deleted_at);
+  const todosA = M.datos.abonos.filter((a) => !a.deleted_at);
+  const totalG = todosG.reduce((n, g) => n + aCent(g.valor), 0);
+  const totalA = todosA.reduce((n, a) => n + aCent(a.valor), 0);
+  const saldoPend = totalG - totalA;
+
+  const listaG = G.filtro ? todosG.filter((g) => g.tipo === G.filtro) : todosG;
+  const res = D.resumirGastos(listaG.map((g) => ({ tipo: String(g.tipo), valor: aCent(g.valor) })));
+  const tiposPresentes = [...new Set(todosG.map((g) => String(g.tipo)))];
+  const movs: (Fila & { _t: 'Gasto' | 'Abono' })[] = [
+    ...listaG.map((g) => ({ ...g, _t: 'Gasto' as const } as Fila & { _t: 'Gasto' })),
+    ...(G.filtro ? [] : todosA.map((a) => ({ ...a, _t: 'Abono' as const, tipo: 'Abono' } as Fila & { _t: 'Abono' }))),
+  ];
+  movs.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id.localeCompare(a.id));
+  const ab = G.modo === 'abono';
 
   $('#vista').innerHTML = `<h1>Gastos</h1>
-  <div class="hero"><div class="sub">${G.filtro ? `Total · ${esc(G.filtro)}` : 'Total de gastos'} (${lista.length})</div><div class="num" style="font-size:2.1rem">${plata(res.total)}</div>
+  <div class="hero"><div class="sub">${G.filtro ? `Gastos · ${esc(G.filtro)}` : 'Saldo pendiente'}</div><div class="num" style="font-size:2.1rem">${plata(G.filtro ? res.total : saldoPend)}</div>
+    <div class="sub">Gastos ${plata(totalG)} · abonado ${plata(totalA)}</div>
     <div class="cats">${[...res.porTipo].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([t, v]) => `<span>${esc(t)} ${plata(v)}</span>`).join('')}</div></div>
   <p class="sub">Los gastos se consultan aparte: no se restan a los animales ni a la utilidad de ventas.</p>
-  ${finanzas() ? `<div class="card"><b>Nuevo gasto</b>
-    <label>Tipo</label>${chips('data-gt', TIPOS_GASTO, G.tipo)}
-    ${G.tipo === 'Otro' ? campo('got', '¿Qué tipo de gasto?', G.otro, 'placeholder="Ej. Cercas"') : ''}
-    <div class="dos"><div><label for="gf">Fecha</label><input id="gf" type="date" value="${esc(G.fecha)}"></div><div>${plataCampo('gv', 'Valor', G.valor)}</div></div>
-    ${campo('gn', 'Nota (opcional)', G.nota, 'placeholder="Ej. 10 bultos de sal"')}
-    <details style="margin-top:8px"><summary class="sub">Asociar a finca, compra o venta (opcional)</summary>
+  ${finanzas() ? `<div class="chips"><button data-gmod="gasto" class="${ab ? '' : 'on'}">Nuevo gasto</button><button data-gmod="abono" class="${ab ? 'on' : ''}">Nuevo abono</button></div>
+  <div class="card">
+    ${ab ? '' : `<label>Tipo</label>${chips('data-gt', TIPOS_GASTO, G.tipo)}${G.tipo === 'Otro' ? campo('got', '¿Qué tipo de gasto?', G.otro, 'placeholder="Ej. Cercas"') : ''}`}
+    <div class="dos"><div><label for="gf">Fecha</label><input id="gf" type="date" value="${esc(G.fecha)}"></div><div>${plataCampo('gv', ab ? 'Valor abonado' : 'Valor', G.valor)}</div></div>
+    ${campo('gn', ab ? 'Nota del abono (opcional)' : 'Nota (opcional)', G.nota, ab ? '' : 'placeholder="Ej. 10 bultos de sal"')}
+    ${ab ? '' : `<details style="margin-top:8px"><summary class="sub">Asociar a finca, compra o venta (opcional)</summary>
       ${fincas.length ? `<label for="gfi">Finca</label><select id="gfi"><option value="">Ninguna</option>${fincas.map((f) => `<option value="${esc(f.id)}" ${G.fincaId === f.id ? 'selected' : ''}>${esc(f.nombre)}</option>`).join('')}</select>` : ''}
       ${lotes.length ? `<label for="glo">Lote de compra</label><select id="glo"><option value="">Ninguno</option>${lotes.map(([id, n]) => `<option value="${esc(id)}" ${G.loteId === id ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}
       ${ventas.length ? `<label for="gve">Venta</label><select id="gve"><option value="">Ninguna</option>${ventas.map((v) => `<option value="${esc(v.id)}" ${G.ventaId === v.id ? 'selected' : ''}>${esc(v.nombre_venta)} (${esc(v.fecha_venta)})</option>`).join('')}</select>` : ''}
-    </details>
-    <div class="err" role="alert"></div><button class="pri" id="gg">Guardar gasto</button></div>` : ''}
-  ${tiposPresentes.length > 1 ? `<h2>Filtrar</h2>${chips('data-gf', ['', ...tiposPresentes], G.filtro, (x) => x || 'Todos')}` : ''}
-  <h2>Movimientos (${lista.length})</h2>
-  ${lista.map((g) => {
+    </details>`}
+    <div class="err" role="alert"></div><button class="pri" id="gg">${ab ? 'Guardar abono' : 'Guardar gasto'}</button></div>` : ''}
+  ${tiposPresentes.length > 1 ? `<h2>Filtrar gastos</h2>${chips('data-gf', ['', ...tiposPresentes], G.filtro, (x) => x || 'Todos')}` : ''}
+  <h2>Movimientos (${movs.length})</h2>
+  ${movs.map((g) => {
+    const esAb = g._t === 'Abono';
     const dets = [g.fecha, g.finca_id ? M.fincaNombre(g.finca_id) : '',
       g.compra_lote_id ? M.detalles.find((d) => d.loteId === g.compra_lote_id)?.lote ?? '' : '',
       g.venta_id ? ventas.find((v) => v.id === g.venta_id)?.nombre_venta ?? '' : ''].filter(Boolean);
     return `<div class="card"><div class="fila" style="border:0;padding:0;margin:0;box-shadow:none">
       <span><b>${esc(g.tipo)}</b>${g.nota ? ': ' + esc(g.nota) : ''}<br><span class="sub">${esc(dets.join(' · '))}</span></span>
-      <b class="n">${plata(aCent(g.valor))}</b></div>
-      ${finanzas() ? `<button class="sec" data-ang="${esc(g.id)}" style="color:var(--bad)">Anular</button>` : ''}</div>`;
-  }).join('') || '<p class="sub">Todavía no hay gastos registrados.</p>'}`;
+      <b class="n">${esAb ? '−' : ''}${plata(aCent(g.valor))}</b></div>
+      ${finanzas() ? `<button class="sec" data-ang="${esc(g.id)}" data-antab="${esAb ? 'abonos_gasto' : 'gastos'}" style="color:var(--bad)">Anular</button>` : ''}</div>`;
+  }).join('') || '<p class="sub">Todavía no hay movimientos.</p>'}`;
 
   const leer = () => {
     const gf = document.getElementById('gf') as HTMLInputElement | null; if (gf) G.fecha = gf.value;
@@ -58,26 +71,37 @@ export async function gastos() {
     const gve = document.getElementById('gve') as HTMLSelectElement | null; if (gve) G.ventaId = gve.value;
   };
   const gvEl = document.getElementById('gv') as HTMLInputElement | null; if (gvEl) gvEl.oninput = () => { dineroEnVivo(gvEl); G.valor = gvEl.value; };
+  document.querySelectorAll<HTMLElement>('[data-gmod]').forEach((b) => (b.onclick = () => { leer(); G.modo = b.dataset.gmod as 'gasto' | 'abono'; void gastos(); }));
   document.querySelectorAll<HTMLElement>('[data-gt]').forEach((b) => (b.onclick = () => { leer(); G.tipo = b.dataset.gt!; void gastos(); }));
   document.querySelectorAll<HTMLElement>('[data-gf]').forEach((b) => (b.onclick = () => { leer(); G.filtro = b.dataset.gf!; void gastos(); }));
 
   const gg = document.getElementById('gg');
   if (gg) gg.onclick = protegido(async () => {
     leer();
-    const tipo = G.tipo === 'Otro' ? (G.otro.trim() || 'Otro') : G.tipo;
     const valor = centavosDe(G.valor);
-    exigir(G.fecha, 'Elija la fecha'); exigir(!Number.isNaN(valor) && valor >= 0, 'Escriba el valor del gasto');
-    const seq = await registrar([{ tabla: 'gastos', fila: { id: uuid(), organizacion_id: S.orgId, fecha: G.fecha, tipo, valor: aPesos(valor),
-      ...limpio({ nota: G.nota.trim(), finca_id: G.fincaId, compra_lote_id: G.loteId, venta_id: G.ventaId }), deleted_at: null } as Fila }]);
-    G.valor = ''; G.nota = ''; G.otro = ''; G.fincaId = ''; G.loteId = ''; G.ventaId = '';
-    C.toast(`Gasto guardado: ${tipo} · ${plata(valor)}`, async () => { await deshacerOp(seq); await C.cargar(); await C.pintar(); });
+    exigir(G.fecha, 'Elija la fecha');
+    if (ab) {
+      exigir(!Number.isNaN(valor) && valor > 0, 'Escriba el valor abonado');
+      exigir(valor <= saldoPend, 'El abono es mayor que el saldo pendiente');
+      const seq = await registrar([{ tabla: 'abonos_gasto', fila: { id: uuid(), organizacion_id: S.orgId, fecha: G.fecha, valor: aPesos(valor), ...limpio({ nota: G.nota.trim() }), deleted_at: null } as Fila }]);
+      G.valor = ''; G.nota = '';
+      C.toast(`Abono guardado: ${plata(valor)}`, async () => { await deshacerOp(seq); await C.cargar(); await C.pintar(); });
+    } else {
+      const tipo = G.tipo === 'Otro' ? (G.otro.trim() || 'Otro') : G.tipo;
+      exigir(!Number.isNaN(valor) && valor >= 0, 'Escriba el valor del gasto');
+      const seq = await registrar([{ tabla: 'gastos', fila: { id: uuid(), organizacion_id: S.orgId, fecha: G.fecha, tipo, valor: aPesos(valor),
+        ...limpio({ nota: G.nota.trim(), finca_id: G.fincaId, compra_lote_id: G.loteId, venta_id: G.ventaId }), deleted_at: null } as Fila }]);
+      G.valor = ''; G.nota = ''; G.otro = ''; G.fincaId = ''; G.loteId = ''; G.ventaId = '';
+      C.toast(`Gasto guardado: ${tipo} · ${plata(valor)}`, async () => { await deshacerOp(seq); await C.cargar(); await C.pintar(); });
+    }
     await C.cargar(); await gastos(); C.subir();
   });
 
   document.querySelectorAll<HTMLElement>('[data-ang]').forEach((b) => (b.onclick = protegido(async () => {
-    if (!confirm('¿Anular este gasto?')) return;
-    const seq = await registrar([{ tabla: 'gastos', fila: { id: b.dataset.ang!, organizacion_id: S.orgId, deleted_at: new Date().toISOString() } as Fila }]);
-    C.toast('Gasto anulado', async () => { await deshacerOp(seq); await C.cargar(); await C.pintar(); });
+    if (!confirm('¿Anular este movimiento?')) return;
+    const tabla = b.dataset.antab === 'abonos_gasto' ? 'abonos_gasto' : 'gastos';
+    const seq = await registrar([{ tabla, fila: { id: b.dataset.ang!, organizacion_id: S.orgId, deleted_at: new Date().toISOString() } as Fila }]);
+    C.toast('Movimiento anulado', async () => { await deshacerOp(seq); await C.cargar(); await C.pintar(); });
     await C.cargar(); await gastos(); C.subir();
   })));
 }
@@ -98,13 +122,12 @@ export async function registros() {
     <div class="dos"><div><label for="rf">Fecha</label><input id="rf" type="date" value="${esc(R.fecha)}"></div>
       <div><label for="rcan">Cantidad (opcional)</label><input id="rcan" inputmode="decimal" autocomplete="off" value="${esc(R.cant)}" placeholder="${R.tipo === 'Leche' ? 'Litros' : R.tipo === 'Parto' ? 'Crías' : 'Ej. dosis'}"></div></div>
     ${campo('rd', R.tipo === 'Parto' ? 'Observación / madre (opcional)' : 'Qué pasó', R.desc)}
-    ${R.tipo === 'Parto' ? (finanzas() ? `<label class="check" style="margin-top:10px;display:flex;gap:10px;align-items:center"><input type="checkbox" id="rsuminv" ${R.sumarInv ? 'checked' : ''} style="width:22px;min-height:22px;flex:none">Sumar cría al inventario con valor $0</label>
+    ${R.tipo === 'Parto' ? `<label class="check" style="margin-top:10px;display:flex;gap:10px;align-items:center"><input type="checkbox" id="rsuminv" ${R.sumarInv ? 'checked' : ''} style="width:22px;min-height:22px;flex:none">Sumar cría al inventario con valor $0</label>
       ${R.sumarInv ? `<label>Categoría de la cría</label>${chips('data-rcat', cats, R.criaCat, (c) => c === 'HL' ? 'HL (Hembra)' : c === 'ML' ? 'ML (Macho)' : c)}
         ${fincas.length > 1 ? `<label for="rcfi">Finca</label><select id="rcfi">${fincas.map((f) => `<option value="${esc(f.id)}" ${R.fincaId === f.id ? 'selected' : ''}>${esc(f.nombre)}</option>`).join('')}</select>` : ''}
         <div class="dos"><div>${campo('rcn', 'Chapeta cría (opcional)', R.criaNum)}</div><div><label for="rcp">Peso kg ${R.criaNum.trim() ? '(obligatorio)' : '(opcional)'}</label><input id="rcp" inputmode="decimal" autocomplete="off" value="${esc(R.criaPeso)}"></div></div>
-        <label>Color (si lleva chapeta)</label>${chips('data-rcol', coloresSugeridos(M), R.criaColor)}` : ''}`
-      : '<p class="sub">Como operario se guarda el registro del parto. El propietario o administrador puede sumar la cría al inventario.</p>') : ''}
-    ${!(R.tipo === 'Parto' && finanzas() && R.sumarInv) ? `${fincas.length > 1 ? `<label for="rfi">Finca (opcional)</label><select id="rfi"><option value="">Ninguna</option>${fincas.map((f) => `<option value="${esc(f.id)}" ${R.fincaId === f.id ? 'selected' : ''}>${esc(f.nombre)}</option>`).join('')}</select>` : ''}` : ''}
+        <label>Color (si lleva chapeta)</label>${chips('data-rcol', coloresSugeridos(M), R.criaColor)}` : ''}` : ''}
+    ${!(R.tipo === 'Parto' && R.sumarInv) ? `${fincas.length > 1 ? `<label for="rfi">Finca (opcional)</label><select id="rfi"><option value="">Ninguna</option>${fincas.map((f) => `<option value="${esc(f.id)}" ${R.fincaId === f.id ? 'selected' : ''}>${esc(f.nombre)}</option>`).join('')}</select>` : ''}` : ''}
     <label>${R.tipo === 'Parto' ? 'Madre con chapeta (opcional)' : 'Animal relacionado (opcional)'}</label>
     ${selAn ? `<div class="fila"><span class="arete">${esc(selAn.numero)}</span><span>${esc(selAn.color)} · ${esc(selAn.cat)}</span><button class="x" id="r-clr" aria-label="Quitar">×</button></div>`
       : `<input id="rq" autocomplete="off" autocapitalize="off" value="${esc(R.q)}" placeholder="Buscar chapeta…"><div id="rres">${resAn.map((a) => `<button type="button" class="fila" data-ra="${esc(a.id)}"><span class="arete">${esc(a.numero)}</span><span>${esc(a.color)} · ${esc(a.cat)}</span><b class="n">Elegir</b></button>`).join('')}</div>`}
@@ -145,7 +168,7 @@ export async function registros() {
     leer(); exigir(R.fecha, 'Elija la fecha');
     const cant = R.cant.trim() ? num(R.cant) : undefined;
     exigir(cant === undefined || (Number.isFinite(cant) && cant >= 0), 'Cantidad inválida');
-    const esPartoInv = R.tipo === 'Parto' && finanzas() && R.sumarInv;
+    const esPartoInv = R.tipo === 'Parto' && R.sumarInv;
     const desc = R.desc.trim();
     exigir(R.tipo === 'Parto' || desc, 'Escriba la descripción');
 
@@ -197,4 +220,12 @@ export async function registros() {
     C.toast('Registro anulado', async () => { await deshacerOp(seq); await C.cargar(); await C.pintar(); });
     await C.cargar(); await registros(); C.subir();
   })));
+}
+
+export async function cambios() {
+  const lista = C.M!.datos.auditoria.filter((x) => !x.deleted_at)
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id.localeCompare(a.id));
+  $('#vista').innerHTML = `<button class="sec" data-ir="mas" style="margin-top:0">Volver a Más</button>
+  <h1>Bitácora de cambios</h1><p class="sub">Correcciones de compras, diferencias aceptadas y unificación de colores.</p>
+  ${lista.map((x) => `<div class="card"><b>${esc(x.que)}</b> <span class="sub">${esc(x.fecha)}</span><br>Antes: ${esc(x.antes)}<br>Después: ${esc(x.despues)}<br><span class="sub">Motivo: ${esc(x.motivo)}</span></div>`).join('') || '<p class="sub">Todavía no hay cambios registrados.</p>'}`;
 }

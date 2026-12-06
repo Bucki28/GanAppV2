@@ -4,7 +4,7 @@ import { registrar, uuid, deshacerOp, type Fila } from './db.ts';
 import { C, finanzas, escribe } from './contexto.ts';
 import { $, esc, plata, kgs, hoy, num, nf, dineroEnVivo, formato, centavosDe, aPesos, exigir } from './util.ts';
 
-interface Linea { cat: string; cab: string; kg: string; precio: string }
+interface Linea { cat: string; cab: string; kg: string; precio: string; modo?: 'total' | 'sumar' }
 interface Chap { n: string; color: string; peso: string }
 const RAPIDOS = ['Blanco', 'Rojo', 'Moro', 'Amarillo', 'Negro', 'Barcino', 'Pinto', 'Pardo'];
 const nuevo = () => ({ paso: 1, nombre: '', procedencia: '', fecha: hoy(), finca: '', flete: '', doc: '', obs: '', lineas: [{ cat: '', cab: '', kg: '', precio: '' }] as Linea[], chap: [] as Chap[][], ok: [] as boolean[], tabla: null as { i: number; texto: string; filas?: { n: string; color: string; peso: string }[] } | null, activa: 0, color: '' });
@@ -23,12 +23,20 @@ const plataCampo = (id: string, rot: string, v = '') => `<label for="${id}">${ro
 const protegido = (fn: () => void | Promise<void>) => async () => { try { document.querySelectorAll('.err').forEach((m) => (m.textContent = '')); await fn(); } catch (e) { const m = $('.err'); if (m) { m.textContent = (e as Error).message; m.scrollIntoView({ block: 'center' }); } else alert((e as Error).message); } };
 
 /** Lo que cuesta cada línea de la compra (flete repartido por kg, sin perder centavos). */
-function calcular() {
+function calcular(permitirSumarVacio = false) {
   const lineas = K.lineas.map((l, i) => {
     exigir(l.cat, `Línea ${i + 1}: elija la categoría`);
-    const cab = Number(l.cab), kg = num(l.kg), precioKg = centavosDe(l.precio);
-    exigir(Number.isInteger(cab) && cab > 0, `Línea ${i + 1}: escriba las cabezas`);
-    exigir(kg > 0, `Línea ${i + 1}: escriba los kg totales`); exigir(precioKg >= 0, `Línea ${i + 1}: escriba el precio por kg`);
+    const sumar = l.modo === 'sumar', rows = K.chap[i] ?? [];
+    const cab = sumar ? rows.length : Number(l.cab);
+    const kg = sumar ? redondo(rows.reduce((n, x) => n + num(x.peso), 0)) : num(l.kg);
+    const precioKg = centavosDe(l.precio);
+    if (sumar && permitirSumarVacio && cab === 0) {
+      exigir(precioKg >= 0, `Línea ${i + 1}: escriba el precio por kg`);
+      return { categoria: l.cat, cabezas: 1, kg: 1, precioKg };
+    }
+    exigir(Number.isInteger(cab) && cab > 0, sumar ? `Línea ${i + 1}: agregue al menos un animal en el paso 2` : `Línea ${i + 1}: escriba las cabezas`);
+    exigir(kg > 0, sumar ? `Línea ${i + 1}: agregue los pesos en el paso 2` : `Línea ${i + 1}: escriba los kg totales`);
+    exigir(precioKg >= 0, `Línea ${i + 1}: escriba el precio por kg`);
     return { categoria: l.cat, cabezas: cab, kg, precioKg };
   });
   const flete = K.flete ? centavosDe(K.flete) : 0;
@@ -48,27 +56,33 @@ function paso1() {
   ${f.length > 1 ? `<label for="cfi">Finca que recibe</label><select id="cfi">${f.map((x) => `<option value="${esc(x.id)}" ${K.finca === x.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}
   ${campo('cd', 'Guía de movilización (opcional)', K.doc)}
   <h2>Categorías del viaje</h2>
-  ${K.lineas.map((l, i) => `<div class="card" data-li="${i}"><label>Categoría</label>${chips('data-lc', cats(), l.cat)}
-    <div class="dos"><div><label>Cabezas</label><input data-lf="cab" inputmode="numeric" value="${esc(l.cab)}" autocomplete="off"></div><div><label>Kg totales</label><input data-lf="kg" inputmode="decimal" value="${esc(l.kg)}" autocomplete="off"></div></div>
-    ${plataCampo(`pk${i}`, 'Precio por kg (sin flete)', l.precio).replace('<input ', '<input data-lf="precio" ')}${K.lineas.length > 1 ? `<button class="sec" data-quitar="${i}">Quitar esta categoría</button>` : ''}</div>`).join('')}
+  ${K.lineas.map((l, i) => {
+    const sumar = l.modo === 'sumar', rows = K.chap[i] ?? [];
+    return `<div class="card" data-li="${i}"><label>Categoría</label>${chips('data-lc', cats(), l.cat)}
+    <label>Los kg se obtienen</label><div class="chips"><button type="button" data-lmod="total" class="${sumar ? '' : 'on'}">Escribiendo el total</button><button type="button" data-lmod="sumar" class="${sumar ? 'on' : ''}">Sumando cada animal</button></div>
+    ${sumar ? `<p class="sub">${rows.length ? `${rows.length} animal(es) · ${kgs(redondo(rows.reduce((n, x) => n + num(x.peso), 0)))}` : 'Las cabezas y kg se sumarán en el paso 2 al agregar los animales.'}</p>`
+      : `<div class="dos"><div><label>Cabezas</label><input data-lf="cab" inputmode="numeric" value="${esc(l.cab)}" autocomplete="off"></div><div><label>Kg totales</label><input data-lf="kg" inputmode="decimal" value="${esc(l.kg)}" autocomplete="off"></div></div>`}
+    ${plataCampo(`pk${i}`, 'Precio por kg (sin flete)', l.precio).replace('<input ', '<input data-lf="precio" ')}${K.lineas.length > 1 ? `<button class="sec" data-quitar="${i}">Quitar esta categoría</button>` : ''}</div>`;
+  }).join('')}
   <button class="sec" id="mas">+ Agregar otra categoría</button>
   <div id="resumen"></div><div class="err" role="alert"></div>
   <button class="pri" id="sig">Seguir: poner chapetas</button><button class="sec" id="solo">Guardar sin chapetas (todo en bloque)</button>`;
   const leer = () => { K.nombre = $<HTMLInputElement>('#cn').value; K.procedencia = $<HTMLInputElement>('#cp').value; K.fecha = $<HTMLInputElement>('#cf').value; K.flete = $<HTMLInputElement>('#cl').value; K.doc = $<HTMLInputElement>('#cd').value;
     const fi = $<HTMLSelectElement>('#cfi'); if (fi) K.finca = fi.value;
     document.querySelectorAll<HTMLElement>('[data-li]').forEach((c) => { const l = K.lineas[Number(c.dataset.li)]!; c.querySelectorAll<HTMLInputElement>('[data-lf]').forEach((i) => ((l as any)[i.dataset.lf!] = i.value)); }); };
-  const resumen = () => { try { const r = calcular(); $('#resumen').innerHTML = `<h2>Costo por categoría</h2>${r.map((x) => `<div class="card"><b>${esc(x.categoria)}</b> <span class="sub">${x.cabezas} cab · ${kgs(x.kg)}</span><div class="par"><span>Flete asignado</span><b>${plata(x.fleteAsignado)}</b></div><div class="par"><span>Valor de la compra</span><b>${plata(x.valorTotal)}</b></div><div class="par"><span>Precio por kg en finca</span><b>${plata(Math.round(x.precioKgFinca))}</b></div></div>`).join('')}<div class="par"><span>Total</span><b>${plata(r.reduce((n, x) => n + x.valorTotal, 0))}</b></div>`; } catch { $('#resumen').innerHTML = ''; } };
+  const resumen = () => { try { if (K.lineas.some((l, i) => l.modo === 'sumar' && !(K.chap[i]?.length))) { $('#resumen').innerHTML = ''; return; } const r = calcular(); $('#resumen').innerHTML = `<h2>Costo por categoría</h2>${r.map((x) => `<div class="card"><b>${esc(x.categoria)}</b> <span class="sub">${x.cabezas} cab · ${kgs(x.kg)}</span><div class="par"><span>Flete asignado</span><b>${plata(x.fleteAsignado)}</b></div><div class="par"><span>Valor de la compra</span><b>${plata(x.valorTotal)}</b></div><div class="par"><span>Precio por kg en finca</span><b>${plata(Math.round(x.precioKgFinca))}</b></div></div>`).join('')}<div class="par"><span>Total</span><b>${plata(r.reduce((n, x) => n + x.valorTotal, 0))}</b></div>`; } catch { $('#resumen').innerHTML = ''; } };
   document.querySelectorAll<HTMLInputElement>('input,select').forEach((e) => (e.oninput = () => { if (e.dataset.money !== undefined) dineroEnVivo(e); leer(); resumen(); }));
   document.querySelectorAll<HTMLElement>('[data-lc]').forEach((b) => (b.onclick = () => { const i = Number(b.closest<HTMLElement>('[data-li]')!.dataset.li); K.lineas[i]!.cat = b.dataset.lc!; b.parentElement!.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); resumen(); }));
+  document.querySelectorAll<HTMLElement>('[data-lmod]').forEach((b) => (b.onclick = () => { leer(); const i = Number(b.closest<HTMLElement>('[data-li]')!.dataset.li); K.lineas[i]!.modo = b.dataset.lmod as 'total' | 'sumar'; paso1(); }));
   $('#mas').onclick = () => { leer(); K.lineas.push({ cat: '', cab: '', kg: '', precio: '' }); paso1(); };
   document.querySelectorAll<HTMLElement>('[data-quitar]').forEach((b) => (b.onclick = () => { leer(); K.lineas.splice(Number(b.dataset.quitar), 1); paso1(); }));
-  const validar = () => {
+  const validar = (permitirSumar = false) => {
     leer(); exigir(K.nombre.trim(), 'Escriba el nombre del lote');
     exigir(!(C.M?.datos.compras ?? []).some((c) => !c.deleted_at && String(c.nombre_lote).toLowerCase() === K.nombre.trim().toLowerCase()), 'Ya existe un lote de compra con ese nombre');
-    exigir(K.fecha, 'Elija la fecha'); exigir(K.finca, 'Elija la finca'); calcular();
+    exigir(K.fecha, 'Elija la fecha'); exigir(K.finca, 'Elija la finca'); calcular(permitirSumar);
   };
-  $('#sig').onclick = protegido(() => { validar(); K.chap = K.lineas.map((_, i) => K.chap[i] ?? []); K.activa = 0; K.paso = 2; paso2(); scrollTo(0, 0); });
-  $('#solo').onclick = protegido(async () => { validar(); await guardar(); });
+  $('#sig').onclick = protegido(() => { validar(true); K.chap = K.lineas.map((_, i) => K.chap[i] ?? []); K.activa = 0; K.paso = 2; paso2(); scrollTo(0, 0); });
+  $('#solo').onclick = protegido(async () => { validar(false); await guardar(); });
   resumen();
 }
 
@@ -109,15 +123,16 @@ function revisarFila(f: { n: string; color: string; peso: string }, todas: { n: 
 }
 
 function paso2() {
-  const r = calcular(), i = Math.min(K.activa, r.length - 1), l = r[i]!, rows = K.chap[i] ?? (K.chap[i] = []);
+  const r = calcular(true), i = Math.min(K.activa, r.length - 1), l = r[i]!, rows = K.chap[i] ?? (K.chap[i] = []);
+  const sumar = K.lineas[i]?.modo === 'sumar';
   const conCh = r.map((_, j) => (K.chap[j] ?? []).length);
   const sumaPesos = redondo(rows.reduce((n, x) => n + num(x.peso), 0));
   const dif = redondo(l.kg - sumaPesos);
   const tbl = K.tabla?.i === i ? K.tabla : null;
 
-  $('#vista').innerHTML = `<h1>Chapetas de la compra</h1><p class="sub">Paso 2 de 2: es opcional. Lo que no registre queda en bloque y puede ponerle chapeta después desde el lote.</p>
-  <div class="chips">${r.map((x, j) => `<button data-t="${j}" class="${j === i ? 'on' : ''}">${esc(x.categoria)} · ${conCh[j]}/${x.cabezas}</button>`).join('')}</div>
-  <div class="card"><b>${esc(l.categoria)}</b> <span class="sub">${l.cabezas} cabezas · ${kgs(l.kg)} · ${plata(l.valorTotal)}</span><p class="sub">Con chapeta: ${rows.length} · sin chapeta: ${l.cabezas - rows.length}</p></div>
+  $('#vista').innerHTML = `<h1>Chapetas de la compra</h1><p class="sub">Paso 2 de 2: ${sumar ? 'agregue cada animal para sumar cabezas y kg.' : 'es opcional. Lo que no registre queda en bloque.'}</p>
+  <div class="chips">${r.map((x, j) => `<button data-t="${j}" class="${j === i ? 'on' : ''}">${esc(x.categoria)} · ${K.lineas[j]?.modo === 'sumar' ? `${conCh[j]} cab` : `${conCh[j]}/${x.cabezas}`}</button>`).join('')}</div>
+  <div class="card"><b>${esc(l.categoria)}</b> <span class="sub">${sumar ? `${rows.length} cabezas · ${kgs(sumaPesos)}` : `${l.cabezas} cabezas · ${kgs(l.kg)} · ${plata(l.valorTotal)}`}</span>${sumar ? '' : `<p class="sub">Con chapeta: ${rows.length} · sin chapeta: ${l.cabezas - rows.length}</p>`}</div>
   <div class="card"><label for="xn">Chapeta</label><input id="xn" autocomplete="off" autocapitalize="off" placeholder="12-4">
   <label>Color</label>${chips('data-xc', colores(), K.color)}
   <label for="xp">Peso (kg)</label><input id="xp" inputmode="decimal" autocomplete="off"><div class="err" role="alert"></div><button class="pri" id="xa">Agregar y seguir con otro</button></div>
@@ -127,7 +142,7 @@ function paso2() {
     <div id="ts"></div><div class="err" role="alert"></div><button class="pri" id="ta">Agregar estos animales</button><button class="sec" id="tx">Cancelar tabla</button></div>`
   : `<details class="card"><summary>Cargar una tabla (Excel o CSV)</summary><textarea id="tt" rows="5" style="width:100%" placeholder="12-4&#9;Blanco&#9;250">${esc(tbl?.texto ?? '')}</textarea><label for="tfile">O elegir archivo CSV / TSV</label><input type="file" id="tfile" accept=".csv,.txt,.tsv"><button class="sec" id="tl">Revisar la tabla</button></details>`}
   ${rows.map((x, j) => `<div class="fila"><span class="arete">${esc(x.n)}</span><span>${esc(x.color || 'Sin color')}</span><b class="n">${kgs(num(x.peso))}</b><button class="x" data-q="${j}" aria-label="Quitar">×</button></div>`).join('')}
-  ${rows.length === l.cabezas ? (dif === 0 ? `<div class="bien">Los pesos cuadran: ${kgs(sumaPesos)}.</div>`
+  ${!sumar && rows.length === l.cabezas ? (dif === 0 ? `<div class="bien">Los pesos cuadran: ${kgs(sumaPesos)}.</div>`
     : `<div class="aviso">Los animales suman <b>${kgs(sumaPesos)}</b> y el total es <b>${kgs(l.kg)}</b>: ${dif > 0 ? 'faltan' : 'sobran'} <b>${kgs(Math.abs(dif))}</b>. Puede corregir un peso o confirmar.<label class="check"><input type="checkbox" id="kok" ${K.ok[i] ? 'checked' : ''}>Dejar así: pago por ${kgs(l.kg)} y el costo se reparte según el peso de cada animal</label></div>`) : ''}
   <div class="dos"><button id="atras">Volver al paso 1</button><button class="pri" id="gc" style="margin-top:0">Guardar compra</button></div><div class="err" role="alert" id="errg"></div>`;
 
@@ -135,7 +150,7 @@ function paso2() {
   document.querySelectorAll<HTMLElement>('[data-xc]').forEach((b) => (b.onclick = () => { K.color = K.color.toLowerCase() === b.dataset.xc!.toLowerCase() ? '' : b.dataset.xc!; document.querySelectorAll('[data-xc]').forEach((x) => x.classList.toggle('on', x === b && !!K.color)); }));
   $('#xa').onclick = protegido(() => {
     const n = $<HTMLInputElement>('#xn').value.trim(), p = num($<HTMLInputElement>('#xp').value);
-    exigir(n, 'Escriba la chapeta'); exigir(p > 0, 'Escriba el peso en kg'); exigir(rows.length < l.cabezas, `Ya registró las ${l.cabezas} cabezas de esta categoría`);
+    exigir(n, 'Escriba la chapeta'); exigir(p > 0, 'Escriba el peso en kg'); exigir(sumar || rows.length < l.cabezas, `Ya registró las ${l.cabezas} cabezas de esta categoría`);
     if (rows.some((x) => x.n.toLowerCase() === n.toLowerCase()) && !confirm(`Ya agregó una chapeta ${n} en esta compra. ¿Agregar otra igual?`)) return;
     rows.push({ n, color: K.color, peso: String(p) }); K.ok[i] = false; paso2(); $<HTMLInputElement>('#xn').focus();
   });
@@ -148,7 +163,7 @@ function paso2() {
   const tl = document.getElementById('tl');
   if (tl) tl.onclick = protegido(() => {
     const txt = $<HTMLTextAreaElement>('#tt').value; const filas = leerTabla(txt);
-    exigir(filas.length, 'No encontré filas válidas'); exigir(rows.length + filas.length <= l.cabezas, `Con esa tabla pasaría de las ${l.cabezas} cabezas`);
+    exigir(filas.length, 'No encontré filas válidas'); exigir(sumar || rows.length + filas.length <= l.cabezas, `Con esa tabla pasaría de las ${l.cabezas} cabezas`);
     K.tabla = { i, texto: txt, filas }; paso2();
   });
 
@@ -170,7 +185,7 @@ function paso2() {
     $('#tx').onclick = () => { K.tabla = null; paso2(); };
     $('#ta').onclick = protegido(() => {
       exigir(!tbl.filas!.some((f) => revisarFila(f, tbl.filas!, rows).mal), 'Corrija o quite las filas en rojo');
-      exigir(rows.length + tbl.filas!.length <= l.cabezas, `Con esa tabla pasaría de las ${l.cabezas} cabezas`);
+      exigir(sumar || rows.length + tbl.filas!.length <= l.cabezas, `Con esa tabla pasaría de las ${l.cabezas} cabezas`);
       for (const f of tbl.filas!) rows.push({ n: f.n.trim() || '-', color: normColor(f.color), peso: String(num(f.peso)) });
       K.tabla = null; K.ok[i] = false; paso2();
     });
@@ -195,6 +210,10 @@ async function guardar() {
     if (rows.length === x.cabezas) {
       const dif = redondo(x.kg - pesos.reduce((a, b) => a + b, 0));
       exigir(dif === 0 || K.ok[i], `Los pesos de ${x.categoria} no cuadran con ${kgs(x.kg)}: corríjalos o marque "Dejar así"`);
+      if (dif !== 0) {
+        cambios.push({ tabla: 'auditoria_cambios', fila: { id: uuid(), organizacion_id: S.orgId, fecha: hoy(), que: K.nombre.trim(),
+          antes: `animales ${kgs(redondo(x.kg - dif))}`, despues: `total pagado ${kgs(x.kg)}`, motivo: 'Diferencia de kg aceptada al comprar', deleted_at: null } as Fila });
+      }
     }
     cambios.push({ tabla: 'compra_detalle_categoria', fila: { id: detId, organizacion_id: S.orgId, compra_lote_id: loteId, categoria: x.categoria, cabezas_compradas: x.cabezas, kg_totales_compra: x.kg,
       precio_kg_compra: aPesos(x.precioKg), flete_asignado: aPesos(x.fleteAsignado), precio_kg_finca: Math.round(x.precioKgFinca) / 100, valor_total_compra: aPesos(x.valorTotal), deleted_at: null } });
@@ -299,6 +318,9 @@ export async function accionesLote(loteId: string) {
     const obsPrev = String(loteRow?.observaciones ?? '');
     const obsNew = res ? null : (obsPrev ? `${obsPrev} | ${hoy()}: ${motivo}` : `${hoy()}: ${motivo}`);
     cambios.push({ tabla: 'compras_lote', fila: { id: loteId, organizacion_id: S.orgId, observaciones: obsNew } as Fila });
+    cambios.push({ tabla: 'auditoria_cambios', fila: { id: uuid(), organizacion_id: S.orgId, fecha: hoy(), que: d.lote,
+      antes: `${d.cat}, ${d.comprados} cab, ${kgs(d.kg)}, ${plata(d.valor)}`,
+      despues: `${cat}, ${cab} cab, ${kgs(kg)}, ${plata(valC)}`, motivo, deleted_at: null } as Fila });
 
     const seq = await registrar(cambios);
     C.toast('Corrección guardada', async () => { await deshacerOp(seq); await C.cargar(); await C.pintar(); });

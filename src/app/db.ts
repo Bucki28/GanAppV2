@@ -4,7 +4,8 @@ import type { FilaFoto, FotoComprimida } from '../fotos.ts';
 
 export type Fila = { id: string; organizacion_id: string; updated_at?: string; deleted_at?: string | null; [k: string]: any };
 export const TABLAS = ['fincas', 'categorias', 'compras_lote', 'compra_detalle_categoria', 'animales', 'pesajes_control',
-  'ventas', 'venta_detalle', 'bajas', 'traslados', 'gastos', 'registros', 'fotos'] as const;
+  'ventas', 'venta_detalle', 'bajas', 'traslados', 'gastos', 'registros',
+  'lotes_manejo', 'lote_manejo_items', 'abonos_gasto', 'auditoria_cambios', 'fotos'] as const;
 export type Tabla = (typeof TABLAS)[number];
 
 export interface Salida { seq?: number; id: string; creado_en: string; cambios: { tabla: Tabla; fila: Record<string, unknown> }[];
@@ -17,7 +18,10 @@ class GanDB extends Dexie {
   fincas!: Table<Fila, string>; categorias!: Table<Fila, string>; compras_lote!: Table<Fila, string>;
   compra_detalle_categoria!: Table<Fila, string>; animales!: Table<Fila, string>; pesajes_control!: Table<Fila, string>;
   ventas!: Table<Fila, string>; venta_detalle!: Table<Fila, string>; bajas!: Table<Fila, string>; traslados!: Table<Fila, string>;
-  gastos!: Table<Fila, string>; registros!: Table<Fila, string>; fotos!: Table<Fila, string>;
+  gastos!: Table<Fila, string>; registros!: Table<Fila, string>;
+  lotes_manejo!: Table<Fila, string>; lote_manejo_items!: Table<Fila, string>;
+  abonos_gasto!: Table<Fila, string>; auditoria_cambios!: Table<Fila, string>;
+  fotos!: Table<Fila, string>;
   _outbox!: Table<Salida, number>; _cursor!: Table<{ tabla: string; ts: string }, string>;
   _fotos!: Table<FotoLocal, string>; _meta!: Table<Meta, string>;
   constructor() {
@@ -29,6 +33,10 @@ class GanDB extends Dexie {
       bajas: 'id, detalle_categoria_id, animal_id', traslados: 'id, detalle_categoria_id, animal_id',
       gastos: 'id', registros: 'id', fotos: 'id, animal_id, compra_lote_id',
       _outbox: '++seq, estado', _cursor: 'tabla', _fotos: 'id, estado', _meta: 'k',
+    });
+    this.version(2).stores({
+      lotes_manejo: 'id, organizacion_id', lote_manejo_items: 'id, lote_manejo_id, animal_id, detalle_categoria_id',
+      abonos_gasto: 'id, organizacion_id', auditoria_cambios: 'id, organizacion_id',
     });
   }
 }
