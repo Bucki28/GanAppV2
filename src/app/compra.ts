@@ -4,7 +4,7 @@ import { supabase } from '../supabase.ts';
 import { comprimirArchivo } from '../comprimir_navegador.ts';
 import { registrar, uuid, deshacerOp, type Fila } from './db.ts';
 import { C, finanzas, escribe } from './contexto.ts';
-import { colorMuestra } from './colores_ui.ts';
+import { imagenColor } from './colores_ui.ts';
 import { $, esc, plata, kgs, hoy, num, nf, dineroEnVivo, formato, centavosDe, aPesos, exigir } from './util.ts';
 
 interface Linea { cat: string; cab: string; kg: string; precio: string; modo?: 'total' | 'sumar' }
@@ -193,7 +193,7 @@ function paso2() {
     <div class="err" role="alert"></div><button class="pri" id="ta">Agregar estos animales</button><button class="sec" id="tx">Cancelar tabla</button></div>`
   : `<details class="card"><summary>Cargar una tabla (Excel o CSV)</summary><textarea id="tt" rows="5" style="width:100%" placeholder="12-4&#9;Blanco&#9;250">${esc(tbl?.texto ?? '')}</textarea><label for="tfile">O elegir archivo CSV / TSV</label><input type="file" id="tfile" accept=".csv,.txt,.tsv"><button class="sec" id="tl">Revisar la tabla</button></details>
   <div class="card"><b>Cargar desde una foto</b><p class="sub">Tome o elija una foto de la planilla. La IA transcribe chapetas, colores y pesos; usted revisa y compara antes de agregarlos.</p><label class="boton sec" for="tcam">Cargar desde una foto (IA)</label><input type="file" id="tcam" accept="image/*" hidden><div class="err" id="tcam-err" role="alert"></div></div>`}
-  ${rows.map((x, j) => `<div class="fila"><span class="arete">${esc(x.n)}</span><span>${colorMuestra(x.color || 'Sin color')} ${esc(x.color || 'Sin color')}</span><b class="n">${kgs(num(x.peso))}</b><button class="x" data-q="${j}" aria-label="Quitar">×</button></div>`).join('')}
+  ${rows.map((x, j) => `<div class="fila fila-animal" style="--ca:${imagenColor(x.color)}"><span class="arete">${esc(x.n)}</span><span>${esc(x.color || 'Sin color')}</span><b class="n">${kgs(num(x.peso))}</b><button class="x" data-q="${j}" aria-label="Quitar">×</button></div>`).join('')}
   ${!sumar && rows.length === l.cabezas ? (dif === 0 ? `<div class="bien">Los pesos cuadran: ${kgs(sumaPesos)}.</div>`
     : `<div class="aviso">Los animales suman <b>${kgs(sumaPesos)}</b> y el total es <b>${kgs(l.kg)}</b>: ${dif > 0 ? 'faltan' : 'sobran'} <b>${kgs(Math.abs(dif))}</b>. Puede corregir un peso o confirmar.<label class="check"><input type="checkbox" id="kok" ${K.ok[i] ? 'checked' : ''}>Dejar así: pago por ${kgs(l.kg)} y el costo se reparte según el peso de cada animal</label></div>`) : ''}
   <div class="dos"><button id="atras">Volver al paso 1</button><button class="pri" id="gc" style="margin-top:0">Guardar compra</button></div><div class="err" role="alert" id="errg"></div>`;

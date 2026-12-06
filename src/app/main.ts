@@ -4,7 +4,7 @@ import { comprimirArchivo } from '../comprimir_navegador.ts';
 import { crearEnlaces, filaFoto } from '../fotos.ts';
 import { db, meta, registrar, uuid, deshacerOp, TABLAS, type Fila } from './db.ts';
 import { armar, aCent, disponibles, gdpAnimal, coloresRapidos, setRapidos, catsActivas, type AnimalV, type Modelo } from './modelo.ts';
-import { colorMuestra } from './colores_ui.ts';
+import { imagenColor } from './colores_ui.ts';
 import { sincronizar, pendientes, esRed, guardarFotoLocal } from './sync.ts';
 import { $, esc, nf, plata, kgs, hoy, num, hace } from './util.ts';
 import { C, finanzas, type Sesion } from './contexto.ts';
@@ -128,7 +128,7 @@ async function actualizarBarra() {
 }
 const dato = (t: string, v: string) => `<div class="card"><div class="sub">${t}</div><div class="big">${v}</div></div>`;
 const par = (t: string, v: string) => `<div class="par"><span>${t}</span><b>${v}</b></div>`;
-const fila = (a: AnimalV, u?: number) => `<button class="fila" data-a="${esc(a.id)}"><span class="arete">${esc(a.numero)}</span><span>${colorMuestra(a.color)} ${esc(a.color)} · ${esc(a.cat)}<br><span class="sub">${esc(a.lote)}${a.estado !== 'Disponible' ? ' · ' + a.estado : ''}</span></span><b class="n">${kgs(u ?? a.pesoIngreso)}</b></button>`;
+const fila = (a: AnimalV, u?: number) => `<button class="fila fila-animal" data-a="${esc(a.id)}" style="--ca:${imagenColor(a.color)}"><span class="arete">${esc(a.numero)}</span><span>${esc(a.color)} · ${esc(a.cat)}<br><span class="sub">${esc(a.lote)}${a.estado !== 'Disponible' ? ' · ' + a.estado : ''}</span></span><b class="n">${kgs(u ?? a.pesoIngreso)}</b></button>`;
 
 const PANTALLAS: Record<string, () => Promise<void> | void> = {
   async inicio() {
@@ -191,7 +191,7 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
     const regs = m.datos.registros.filter((r) => !r.deleted_at && r.animal_id === a.id).sort((x, y) => String(y.fecha).localeCompare(String(x.fecha)));
     const g = gdpAnimal(a, pes), dias = a.fechaCompra ? D.diasEntre(a.fechaCompra, hoy()) : 0, u = pes[0];
     $('#vista').innerHTML = `<button class="sec" data-ir="buscar">Volver a buscar</button>
-    <div class="fila" style="margin-top:10px"><span class="arete">${esc(a.numero)}</span><span>${colorMuestra(a.color)} <b>${esc(a.color)} · ${esc(a.cat)}</b><br><span class="sub">${esc(a.lote)} · ${esc(m.fincaNombre(a.fincaId))}</span></span></div>
+    <div class="fila fila-animal" style="margin-top:10px;--ca:${imagenColor(a.color)}"><span class="arete">${esc(a.numero)}</span><span><b>${esc(a.color)} · ${esc(a.cat)}</b><br><span class="sub">${esc(a.lote)} · ${esc(m.fincaNombre(a.fincaId))}</span></span></div>
     ${a.estado !== 'Disponible' ? `<div class="aviso">Este animal ya salió: ${a.estado}.</div>` : ''}
     <div class="card">${par('Peso de ingreso', kgs(a.pesoIngreso) + (a.pesoEstimado ? ' (estimado)' : ''))}${par('Último peso', u ? `${kgs(u.kg)} · ${u.fecha}` : 'Sin pesajes')}${par('Días desde la compra', String(dias))}${par('Ganancia diaria', g.valor == null ? '—' : g.valor.toFixed(2).replace('.', ',') + ' kg')}${par('Costo', plata(a.costo))}${a.senas ? par('Señas', esc(a.senas)) : ''}</div>
     ${g.aviso ? `<div class="aviso">${esc(g.aviso)}</div>` : ''}

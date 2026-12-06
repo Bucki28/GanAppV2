@@ -4,7 +4,7 @@ import { registrar, uuid, deshacerOp, type Fila } from './db.ts';
 import { C, finanzas, escribe } from './contexto.ts';
 import { $, esc, plata, kgs, hoy, num, dineroEnVivo, centavosDe, aPesos, exigir, protegido, chips, campo, plataCampo, limpio, nf1 } from './util.ts';
 import { aCent, disponibles, fincasActivas, catsActivas, coloresSugeridos, type AnimalV } from './modelo.ts';
-import { colorMuestra } from './colores_ui.ts';
+import { imagenColor } from './colores_ui.ts';
 
 const TIPOS_GASTO = ['Sanidad', 'Sal', 'Pasto', 'Jornales', 'Flete', 'Comisión', 'Otro'];
 const TIPOS_REG = ['Sanidad', 'Parto', 'Leche', 'Potrero', 'Nota'] as const;
@@ -131,8 +131,8 @@ export async function registros(tipoInicial?: string) {
         <label>Color (si lleva chapeta)</label>${chips('data-rcol', coloresSugeridos(M), R.criaColor)}` : ''}` : ''}
     ${!(R.tipo === 'Parto' && R.sumarInv) ? `${fincas.length > 1 ? `<label for="rfi">Finca (opcional)</label><select id="rfi"><option value="">Ninguna</option>${fincas.map((f) => `<option value="${esc(f.id)}" ${R.fincaId === f.id ? 'selected' : ''}>${esc(f.nombre)}</option>`).join('')}</select>` : ''}` : ''}
     <label>${R.tipo === 'Parto' ? 'Madre con chapeta (opcional)' : 'Animal relacionado (opcional)'}</label>
-    ${selAn ? `<div class="fila"><span class="arete">${esc(selAn.numero)}</span><span>${colorMuestra(selAn.color)} ${esc(selAn.color)} · ${esc(selAn.cat)}</span><button class="x" id="r-clr" aria-label="Quitar">×</button></div>`
-      : `<input id="rq" autocomplete="off" autocapitalize="off" value="${esc(R.q)}" placeholder="Buscar chapeta…"><div id="rres">${resAn.map((a) => `<button type="button" class="fila" data-ra="${esc(a.id)}"><span class="arete">${esc(a.numero)}</span><span>${colorMuestra(a.color)} ${esc(a.color)} · ${esc(a.cat)}</span><b class="n">Elegir</b></button>`).join('')}</div>`}
+    ${selAn ? `<div class="fila fila-animal" style="--ca:${imagenColor(selAn.color)}"><span class="arete">${esc(selAn.numero)}</span><span>${esc(selAn.color)} · ${esc(selAn.cat)}</span><button class="x" id="r-clr" aria-label="Quitar">×</button></div>`
+      : `<input id="rq" autocomplete="off" autocapitalize="off" value="${esc(R.q)}" placeholder="Buscar chapeta…"><div id="rres">${resAn.map((a) => `<button type="button" class="fila fila-animal" data-ra="${esc(a.id)}" style="--ca:${imagenColor(a.color)}"><span class="arete">${esc(a.numero)}</span><span>${esc(a.color)} · ${esc(a.cat)}</span><b class="n">Elegir</b></button>`).join('')}</div>`}
     <div class="err" role="alert"></div><button class="pri" id="rg">Guardar registro</button></div>` : ''}
   <h2>Anotaciones (${lista.length})</h2>${chips('data-rf', ['', ...TIPOS_REG], R.filtro, (x) => x || 'Todos')}
   <div style="margin-top:8px">${lista.map((r) => {

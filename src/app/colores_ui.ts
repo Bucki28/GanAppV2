@@ -24,9 +24,19 @@ const COLORES: Record<string, string> = {
 };
 const OTRO = 'repeating-linear-gradient(45deg,#c8cec6 0 4px,#eef1ea 4px 8px)';
 
+/** Fondo CSS para un color; si no se reconoce devuelve un patrón neutro. */
+export function fondoColor(color?: string): string {
+  return COLORES[String(color ?? '').trim().toLowerCase()] ?? OTRO;
+}
+
+/** Imagen de fondo para la franja lateral; envuelve los colores sólidos en un degradado. */
+export function imagenColor(color?: string): string {
+  const fondo = fondoColor(color);
+  return fondo.includes('gradient(') ? fondo : `linear-gradient(${fondo},${fondo})`;
+}
+
 /** HTML de un recuadro del color; si el nombre no se reconoce muestra un patrón neutro. */
 export function colorMuestra(color?: string): string {
   const texto = String(color ?? '').trim();
-  const fondo = COLORES[texto.toLowerCase()] ?? OTRO;
-  return `<span class="muestra-color" style="background:${fondo}" title="${esc(texto || 'Sin color')}" aria-hidden="true"></span>`;
+  return `<span class="muestra-color" style="background:${fondoColor(texto)}" title="${esc(texto || 'Sin color')}" aria-hidden="true"></span>`;
 }

@@ -4,7 +4,7 @@ import { registrar, uuid, deshacerOp, type Fila } from './db.ts';
 import { C, escribe } from './contexto.ts';
 import { $, esc, plata, hoy, num, aPesos, exigir, protegido, chips, campo, par, limpio } from './util.ts';
 import { disponibles, fincasActivas, aCent, type AnimalV } from './modelo.ts';
-import { colorMuestra } from './colores_ui.ts';
+import { imagenColor } from './colores_ui.ts';
 
 export const MOTIVOS: readonly [string, string][] = [
   ['Muerte', 'Muerte'],
@@ -69,8 +69,8 @@ export async function bajas() {
   $('#vista').innerHTML = `<h1>Bajas</h1><p class="sub">Muerte, hurto, extravío, consumo u otro. Descuenta cabezas y costo como pérdida.</p>
   ${escribe() ? `<div class="chips"><button data-bmod="chapeta" class="${B.modo === 'chapeta' ? 'on' : ''}">Por chapeta</button><button data-bmod="bloque" class="${B.modo === 'bloque' ? 'on' : ''}">En bloque (sin chapeta)</button></div>
   ${B.modo === 'chapeta' ? `<div class="card">
-    ${sel && sel.estado === 'Disponible' ? `<div class="fila"><span class="arete">${esc(sel.numero)}</span><span>${colorMuestra(sel.color)} <b>${esc(sel.color)} · ${esc(sel.cat)}</b><br><span class="sub">${esc(sel.lote)} · ${esc(M.fincaNombre(sel.fincaId))} · costo ${plata(sel.costo)}</span></span><button class="x" id="b-clr" aria-label="Cambiar">×</button></div>`
-      : `<label for="bq">Buscar chapeta disponible</label><input id="bq" autocomplete="off" autocapitalize="off" value="${esc(B.q)}" placeholder="Ej. 12-4"><div id="bres">${res.map((a) => `<button class="fila" data-ba="${esc(a.id)}"><span class="arete">${esc(a.numero)}</span><span>${colorMuestra(a.color)} ${esc(a.color)} · ${esc(a.cat)}<br><span class="sub">${esc(a.lote)} · ${esc(M.fincaNombre(a.fincaId))}</span></span><b class="n">Elegir</b></button>`).join('') || (B.q ? '<p class="sub">Sin coincidencias.</p>' : '')}</div>`}
+    ${sel && sel.estado === 'Disponible' ? `<div class="fila fila-animal" style="--ca:${imagenColor(sel.color)}"><span class="arete">${esc(sel.numero)}</span><span><b>${esc(sel.color)} · ${esc(sel.cat)}</b><br><span class="sub">${esc(sel.lote)} · ${esc(M.fincaNombre(sel.fincaId))} · costo ${plata(sel.costo)}</span></span><button class="x" id="b-clr" aria-label="Cambiar">×</button></div>`
+      : `<label for="bq">Buscar chapeta disponible</label><input id="bq" autocomplete="off" autocapitalize="off" value="${esc(B.q)}" placeholder="Ej. 12-4"><div id="bres">${res.map((a) => `<button class="fila fila-animal" data-ba="${esc(a.id)}" style="--ca:${imagenColor(a.color)}"><span class="arete">${esc(a.numero)}</span><span>${esc(a.color)} · ${esc(a.cat)}<br><span class="sub">${esc(a.lote)} · ${esc(M.fincaNombre(a.fincaId))}</span></span><b class="n">Elegir</b></button>`).join('') || (B.q ? '<p class="sub">Sin coincidencias.</p>' : '')}</div>`}
     <label>Motivo</label>${chips('data-bmot', MOTIVOS.map(([k]) => k), B.motivo, rotuloMotivo)}
     <div class="dos"><div><label for="bf">Fecha</label><input id="bf" type="date" value="${esc(B.fecha)}"></div><div>${campo('bn', 'Nota (opcional)', B.nota)}</div></div>
     <div class="err" role="alert"></div><button class="pri" id="bgc">Registrar baja</button></div>`

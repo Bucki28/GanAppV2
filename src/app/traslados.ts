@@ -4,7 +4,7 @@ import { registrar, uuid, deshacerOp, type Fila } from './db.ts';
 import { C, escribe } from './contexto.ts';
 import { $, esc, hoy, num, exigir, protegido, campo, limpio } from './util.ts';
 import { disponibles, fincasActivas, type AnimalV } from './modelo.ts';
-import { colorMuestra } from './colores_ui.ts';
+import { imagenColor } from './colores_ui.ts';
 
 let T = { modo: 'chapeta' as 'chapeta' | 'bloque', q: '', animalId: '', detId: '', origenId: '', destinoId: '', n: '', fecha: hoy(), doc: '' };
 
@@ -59,8 +59,8 @@ export async function traslados() {
   ${escribe() ? (fincas.length < 2 ? `<div class="aviso">Para trasladar animales necesita al menos 2 fincas.<button class="sec" data-ir="config">Crear finca en Configuración</button></div>`
     : `<div class="chips"><button data-tmod="chapeta" class="${T.modo === 'chapeta' ? 'on' : ''}">Por chapeta</button><button data-tmod="bloque" class="${T.modo === 'bloque' ? 'on' : ''}">En bloque (sin chapeta)</button></div>
     ${T.modo === 'chapeta' ? `<div class="card">
-      ${sel && sel.estado === 'Disponible' ? `<div class="fila"><span class="arete">${esc(sel.numero)}</span><span>${colorMuestra(sel.color)} <b>${esc(sel.color)} · ${esc(sel.cat)}</b><br><span class="sub">${esc(sel.lote)} · en ${esc(M.fincaNombre(sel.fincaId))}</span></span><button class="x" id="t-clr" aria-label="Cambiar">×</button></div>`
-        : `<label for="tq">Buscar chapeta disponible</label><input id="tq" autocomplete="off" autocapitalize="off" value="${esc(T.q)}" placeholder="Ej. 12-4"><div id="tres">${res.map((a) => `<button class="fila" data-ta="${esc(a.id)}"><span class="arete">${esc(a.numero)}</span><span>${colorMuestra(a.color)} ${esc(a.color)} · ${esc(a.cat)}<br><span class="sub">${esc(a.lote)} · ${esc(M.fincaNombre(a.fincaId))}</span></span><b class="n">Elegir</b></button>`).join('') || (T.q ? '<p class="sub">Sin coincidencias.</p>' : '')}</div>`}
+      ${sel && sel.estado === 'Disponible' ? `<div class="fila fila-animal" style="--ca:${imagenColor(sel.color)}"><span class="arete">${esc(sel.numero)}</span><span><b>${esc(sel.color)} · ${esc(sel.cat)}</b><br><span class="sub">${esc(sel.lote)} · en ${esc(M.fincaNombre(sel.fincaId))}</span></span><button class="x" id="t-clr" aria-label="Cambiar">×</button></div>`
+        : `<label for="tq">Buscar chapeta disponible</label><input id="tq" autocomplete="off" autocapitalize="off" value="${esc(T.q)}" placeholder="Ej. 12-4"><div id="tres">${res.map((a) => `<button class="fila fila-animal" data-ta="${esc(a.id)}" style="--ca:${imagenColor(a.color)}"><span class="arete">${esc(a.numero)}</span><span>${esc(a.color)} · ${esc(a.cat)}<br><span class="sub">${esc(a.lote)} · ${esc(M.fincaNombre(a.fincaId))}</span></span><b class="n">Elegir</b></button>`).join('') || (T.q ? '<p class="sub">Sin coincidencias.</p>' : '')}</div>`}
       ${sel && sel.estado === 'Disponible' ? `<label for="tdest">Finca destino</label><select id="tdest">${fincas.filter((f) => f.id !== sel.fincaId).map((f) => `<option value="${esc(f.id)}" ${T.destinoId === f.id ? 'selected' : ''}>${esc(f.nombre)}</option>`).join('')}</select>` : ''}
       <div class="dos"><div><label for="tf">Fecha</label><input id="tf" type="date" value="${esc(T.fecha)}"></div><div>${campo('td', 'Guía (opcional)', T.doc)}</div></div>
       <div class="err" role="alert"></div><button class="pri" id="tgc">Registrar traslado</button></div>`
