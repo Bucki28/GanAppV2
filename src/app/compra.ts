@@ -2,6 +2,7 @@
 import * as D from '../dominio.ts';
 import { registrar, uuid, deshacerOp, type Fila } from './db.ts';
 import { C, finanzas, escribe } from './contexto.ts';
+import { colorMuestra } from './colores_ui.ts';
 import { $, esc, plata, kgs, hoy, num, nf, dineroEnVivo, formato, centavosDe, aPesos, exigir } from './util.ts';
 
 interface Linea { cat: string; cab: string; kg: string; precio: string; modo?: 'total' | 'sumar' }
@@ -141,7 +142,7 @@ function paso2() {
     <div id="tr">${tbl.filas.map((f, j) => `<div class="rev" data-j="${j}"><input aria-label="Chapeta fila ${j + 1}" data-tf="n" data-j="${j}" value="${esc(f.n)}" placeholder="Chapeta"><input aria-label="Color fila ${j + 1}" data-tf="color" data-j="${j}" value="${esc(f.color)}" placeholder="Color"><input aria-label="Peso fila ${j + 1}" data-tf="peso" data-j="${j}" value="${esc(f.peso)}" placeholder="Peso" inputmode="decimal"><button class="x" data-tq="${j}" aria-label="Quitar fila">×</button><small></small></div>`).join('')}</div>
     <div id="ts"></div><div class="err" role="alert"></div><button class="pri" id="ta">Agregar estos animales</button><button class="sec" id="tx">Cancelar tabla</button></div>`
   : `<details class="card"><summary>Cargar una tabla (Excel o CSV)</summary><textarea id="tt" rows="5" style="width:100%" placeholder="12-4&#9;Blanco&#9;250">${esc(tbl?.texto ?? '')}</textarea><label for="tfile">O elegir archivo CSV / TSV</label><input type="file" id="tfile" accept=".csv,.txt,.tsv"><button class="sec" id="tl">Revisar la tabla</button></details>`}
-  ${rows.map((x, j) => `<div class="fila"><span class="arete">${esc(x.n)}</span><span>${esc(x.color || 'Sin color')}</span><b class="n">${kgs(num(x.peso))}</b><button class="x" data-q="${j}" aria-label="Quitar">×</button></div>`).join('')}
+  ${rows.map((x, j) => `<div class="fila"><span class="arete">${esc(x.n)}</span><span>${colorMuestra(x.color || 'Sin color')} ${esc(x.color || 'Sin color')}</span><b class="n">${kgs(num(x.peso))}</b><button class="x" data-q="${j}" aria-label="Quitar">×</button></div>`).join('')}
   ${!sumar && rows.length === l.cabezas ? (dif === 0 ? `<div class="bien">Los pesos cuadran: ${kgs(sumaPesos)}.</div>`
     : `<div class="aviso">Los animales suman <b>${kgs(sumaPesos)}</b> y el total es <b>${kgs(l.kg)}</b>: ${dif > 0 ? 'faltan' : 'sobran'} <b>${kgs(Math.abs(dif))}</b>. Puede corregir un peso o confirmar.<label class="check"><input type="checkbox" id="kok" ${K.ok[i] ? 'checked' : ''}>Dejar así: pago por ${kgs(l.kg)} y el costo se reparte según el peso de cada animal</label></div>`) : ''}
   <div class="dos"><button id="atras">Volver al paso 1</button><button class="pri" id="gc" style="margin-top:0">Guardar compra</button></div><div class="err" role="alert" id="errg"></div>`;
@@ -234,7 +235,7 @@ export async function accionesLote(loteId: string) {
   const chap = escribe() ? ds.filter((d) => d.kg > 0 && d.saldo.sinChapeta > 0) : [];
   const conMov = M.animales.some((a) => ids.has(a.detId)) || [...M.datos.ventaDet, ...M.datos.bajas, ...M.datos.traslados].some((x) => ids.has(x.detalle_categoria_id) && !x.deleted_at);
   const puedeAnular = finanzas() && !conMov;
-  if (!completar.length && !chap.length && !puedeAnular) return;
+  if (!finanzas() && !chap.length) return;
   const fincasCon = (d: (typeof ds)[number]) => [...(M.bloque.get(d.id) ?? [])].filter(([, n]) => n > 0).map(([f]) => f);
   $('#vista').insertAdjacentHTML('beforeend', `<h2>Acciones</h2>
   ${completar.map((d) => `<div class="card" data-comp="${esc(d.id)}"><b>Completar datos · ${esc(d.cat)}</b><p class="sub">${d.kg === 0 ? 'Faltan los kg: sin ellos no se pueden poner chapetas. ' : ''}${d.valor === 0 ? 'Falta el valor (o déjelo en $0 si es cría). ' : ''}Las chapetas que ya tengan costo no se recalculan.</p>
@@ -245,6 +246,12 @@ export async function accionesLote(loteId: string) {
     ${f.length > 1 ? `<label>Finca</label><select data-f>${f.map((x) => `<option value="${esc(x)}">${esc(M.fincaNombre(x))}</option>`).join('')}</select>` : ''}
     <p class="sub">Sin peso de compra se usa el promedio del lote y el peso de hoy queda como primer pesaje.</p><div class="err" role="alert"></div><button class="pri" data-ga>Agregar chapeta</button></div>`; }).join('')}
   ${puedeAnular ? `<div class="card"><b>Anular la compra</b><p class="sub">Solo se puede si no tiene animales ni movimientos.</p><button class="sec" id="anular" style="color:var(--bad)">Anular esta compra</button></div>` : ''}
+  ${finanzas() ? (() => { const c = M.datos.compras.find((x) => x.id === loteId)!; return `<div class="card" data-editlote><b>Editar datos del lote</b><p class="sub">Nombre, fecha, procedencia, guía y observaciones.</p>
+    <label for="eln">Nombre del lote</label><input id="eln" data-elf="nombre" value="${esc(c.nombre_lote)}" autocomplete="off">
+    <div class="dos"><div><label for="elf">Fecha de compra</label><input id="elf" type="date" data-elf="fecha" value="${esc(c.fecha_compra)}"></div><div><label for="elp">Procedencia</label><input id="elp" data-elf="procedencia" value="${esc(c.procedencia ?? '')}" autocomplete="off"></div></div>
+    <label for="eld">Guía de movilización</label><input id="eld" data-elf="documento" value="${esc(c.documento_transporte ?? '')}" autocomplete="off">
+    <label for="elo">Observaciones</label><input id="elo" data-elf="observaciones" value="${esc(c.observaciones ?? '')}" autocomplete="off">
+    <div class="err" role="alert"></div><button class="pri" data-elg>Guardar datos del lote</button></div>`; })() : ''}
   ${finanzas() ? `<div class="card"><b>Corregir datos de la compra</b><p class="sub">Cambie categoría, cabezas, kg o valor si hubo un error.</p>
     ${ds.map((d) => `<details style="margin-top:8px" data-edit="${esc(d.id)}"><summary><b>Editar ${esc(d.cat)}</b> <span class="sub">${d.comprados} cab · ${kgs(d.kg)} · ${plata(d.valor)}</span></summary>
       <label>Categoría</label>${chips('data-ecat', cats(), d.cat)}
@@ -278,6 +285,21 @@ export async function accionesLote(loteId: string) {
     if (r.pesoEstimado && ph) cambios.push({ tabla: 'pesajes_control', fila: { id: uuid(), organizacion_id: S.orgId, animal_id: id, fecha: hoy(), peso_kg: ph, nota: 'Peso al poner la chapeta', deleted_at: null } });
     const seq = await registrar(cambios);
     C.toast(`Chapeta ${n} agregada · costo ${plata(r.costoIngreso)}`, async () => { await deshacerOp(seq); await C.cargar(); await C.pintar(); }); await C.cargar(); await C.pintar(); C.subir();
+  })));
+  document.querySelectorAll<HTMLElement>('[data-elg]').forEach((b) => (b.onclick = protegido(async () => {
+    const box = b.closest<HTMLElement>('[data-editlote]')!, c = M.datos.compras.find((x) => x.id === loteId)!;
+    const leer = (k: string) => box.querySelector<HTMLInputElement>(`[data-elf="${k}"]`)!.value.trim();
+    const nombre = leer('nombre'), fecha = leer('fecha'), procedencia = leer('procedencia'), documento = leer('documento'), observaciones = leer('observaciones');
+    exigir(nombre, 'Escriba el nombre del lote');
+    exigir(fecha, 'Elija la fecha de compra');
+    exigir(fecha <= hoy(), 'La fecha no puede ser futura');
+    const antes = [c.nombre_lote, c.fecha_compra, c.procedencia].filter(Boolean).join(' · ');
+    const despues = [nombre, fecha, procedencia].filter(Boolean).join(' · ');
+    await registrar([
+      { tabla: 'compras_lote', fila: { id: loteId, organizacion_id: S.orgId, nombre_lote: nombre, fecha_compra: fecha, procedencia: procedencia || null, documento_transporte: documento || null, observaciones: observaciones || null } as Fila },
+      { tabla: 'auditoria_cambios', fila: { id: uuid(), organizacion_id: S.orgId, fecha: hoy(), que: `Lote ${nombre}`, antes, despues, motivo: 'Edición de datos del lote', deleted_at: null } as Fila },
+    ]);
+    C.toast('Datos del lote guardados'); await C.cargar(); await C.pintar(); C.subir();
   })));
   document.querySelectorAll<HTMLElement>('[data-ecat]').forEach((b) => (b.onclick = () => {
     const box = b.closest<HTMLElement>('[data-edit]')!;

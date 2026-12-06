@@ -4,6 +4,7 @@ import { comprimirArchivo } from '../comprimir_navegador.ts';
 import { crearEnlaces, filaFoto } from '../fotos.ts';
 import { db, meta, registrar, uuid, deshacerOp, TABLAS, type Fila } from './db.ts';
 import { armar, aCent, disponibles, gdpAnimal, coloresRapidos, setRapidos, catsActivas, type AnimalV, type Modelo } from './modelo.ts';
+import { colorMuestra } from './colores_ui.ts';
 import { sincronizar, pendientes, esRed, guardarFotoLocal } from './sync.ts';
 import { $, esc, nf, plata, kgs, hoy, num, hace } from './util.ts';
 import { C, finanzas, type Sesion } from './contexto.ts';
@@ -37,9 +38,21 @@ function toast(m: string, deshacer?: () => void | Promise<void>) {
 
 // ---------- estado ----------
 let S: Sesion | null = null, M: Modelo | null = null;
-let V: { p: string; id?: string; manejoId?: string; regTipo?: string; f: { numero: string; color: string; min: string; max: string; finca: string }; agotados: boolean; pesar: boolean } =
+let V: { p: string; id?: string; manejoId?: string; regTipo?: string; ordenLotes?: string; f: { numero: string; color: string; min: string; max: string; finca: string }; agotados: boolean; pesar: boolean } =
   { p: 'inicio', f: { numero: '', color: '', min: '', max: '', finca: '' }, agotados: false, pesar: false };
 const puede = () => !!S && ['propietario', 'administrador', 'operario'].includes(S.rol);
+
+// ---------- tema ----------
+type Tema = 'auto' | 'claro' | 'oscuro';
+const TEMA_KEY = 'ganado:tema';
+const temaActual = (): Tema => { const t = localStorage.getItem(TEMA_KEY); return t === 'claro' || t === 'oscuro' ? t : 'auto'; };
+function aplicarTema(t: Tema) {
+  const el = document.documentElement;
+  if (t === 'auto') el.removeAttribute('data-tema'); else el.dataset.tema = t;
+  const oscuro = t === 'oscuro' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', oscuro ? '#101612' : '#17452f');
+}
+function setTema(t: Tema) { try { localStorage.setItem(TEMA_KEY, t); } catch { /* modo privado */ } aplicarTema(t); }
 const enlaces = crearEnlaces(supabase as any);
 
 async function cargar(): Promise<Modelo> {
@@ -114,7 +127,7 @@ async function actualizarBarra() {
 }
 const dato = (t: string, v: string) => `<div class="card"><div class="sub">${t}</div><div class="big">${v}</div></div>`;
 const par = (t: string, v: string) => `<div class="par"><span>${t}</span><b>${v}</b></div>`;
-const fila = (a: AnimalV, u?: number) => `<button class="fila" data-a="${esc(a.id)}"><span class="arete">${esc(a.numero)}</span><span>${esc(a.color)} · ${esc(a.cat)}<br><span class="sub">${esc(a.lote)}${a.estado !== 'Disponible' ? ' · ' + a.estado : ''}</span></span><b class="n">${kgs(u ?? a.pesoIngreso)}</b></button>`;
+const fila = (a: AnimalV, u?: number) => `<button class="fila" data-a="${esc(a.id)}"><span class="arete">${esc(a.numero)}</span><span>${colorMuestra(a.color)} ${esc(a.color)} · ${esc(a.cat)}<br><span class="sub">${esc(a.lote)}${a.estado !== 'Disponible' ? ' · ' + a.estado : ''}</span></span><b class="n">${kgs(u ?? a.pesoIngreso)}</b></button>`;
 
 const PANTALLAS: Record<string, () => Promise<void> | void> = {
   async inicio() {
@@ -177,7 +190,7 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
     const regs = m.datos.registros.filter((r) => !r.deleted_at && r.animal_id === a.id).sort((x, y) => String(y.fecha).localeCompare(String(x.fecha)));
     const g = gdpAnimal(a, pes), dias = a.fechaCompra ? D.diasEntre(a.fechaCompra, hoy()) : 0, u = pes[0];
     $('#vista').innerHTML = `<button class="sec" data-ir="buscar">Volver a buscar</button>
-    <div class="fila" style="margin-top:10px"><span class="arete">${esc(a.numero)}</span><span><b>${esc(a.color)} · ${esc(a.cat)}</b><br><span class="sub">${esc(a.lote)} · ${esc(m.fincaNombre(a.fincaId))}</span></span></div>
+    <div class="fila" style="margin-top:10px"><span class="arete">${esc(a.numero)}</span><span>${colorMuestra(a.color)} <b>${esc(a.color)} · ${esc(a.cat)}</b><br><span class="sub">${esc(a.lote)} · ${esc(m.fincaNombre(a.fincaId))}</span></span></div>
     ${a.estado !== 'Disponible' ? `<div class="aviso">Este animal ya salió: ${a.estado}.</div>` : ''}
     <div class="card">${par('Peso de ingreso', kgs(a.pesoIngreso) + (a.pesoEstimado ? ' (estimado)' : ''))}${par('Último peso', u ? `${kgs(u.kg)} · ${u.fecha}` : 'Sin pesajes')}${par('Días desde la compra', String(dias))}${par('Ganancia diaria', g.valor == null ? '—' : g.valor.toFixed(2).replace('.', ',') + ' kg')}${par('Costo', plata(a.costo))}${a.senas ? par('Señas', esc(a.senas)) : ''}</div>
     ${g.aviso ? `<div class="aviso">${esc(g.aviso)}</div>` : ''}
@@ -200,11 +213,31 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
   },
 
   async lotes() {
-    const m = M!, por = new Map<string, { nombre: string; fecha: string; comp: number; disp: number; valor: number }>();
-    for (const d of m.detalles) { const x = por.get(d.loteId) ?? { nombre: d.lote, fecha: d.fecha, comp: 0, disp: 0, valor: 0 }; x.comp += d.comprados; x.disp += d.saldo.disponibles; x.valor += d.saldo.valor; por.set(d.loteId, x); }
-    const l = [...por].filter(([, x]) => V.agotados || x.disp > 0).sort((a, b) => b[1].fecha.localeCompare(a[1].fecha));
-    $('#vista').innerHTML = `<h1>Lotes de compra</h1><button class="sec" data-ir="manejo" style="margin-top:0">Lotes de manejo (Cabeza/Medio/Cola)</button><div class="chips" style="margin-top:8px"><button data-ag="0" class="${V.agotados ? '' : 'on'}">Con inventario</button><button data-ag="1" class="${V.agotados ? 'on' : ''}">Todos</button></div>
-    ${l.map(([id, x]) => `<button class="fila" data-l="${esc(id)}"><span>${esc(x.nombre)}<br><span class="sub">${x.fecha} · compradas ${x.comp} · ${plata(x.valor)}</span></span><b class="n">${x.disp}</b></button>`).join('') || '<p class="sub">No hay lotes.</p>'}`;
+    const m = M!;
+    const por = new Map<string, { nombre: string; fecha: string; comp: number; disp: number; valor: number; cats: Set<string> }>();
+    for (const d of m.detalles) {
+      const x = por.get(d.loteId) ?? { nombre: d.lote, fecha: d.fecha, comp: 0, disp: 0, valor: 0, cats: new Set<string>() };
+      x.comp += d.comprados; x.disp += d.saldo.disponibles; x.valor += d.saldo.valor; x.cats.add(d.cat);
+      por.set(d.loteId, x);
+    }
+    const orden = V.ordenLotes ?? 'fecha';
+    const ordenCats = catsActivas(m).map((c) => String(c.codigo));
+    const indiceCat = (c: string) => { const i = ordenCats.indexOf(c); return i < 0 ? 99 : i; };
+    const rankCat = (cs: Set<string>) => Math.min(99, ...[...cs].map(indiceCat));
+    const porNombre = (a: string, b: string) => a.localeCompare(b, 'es');
+    const l = [...por].filter(([, x]) => V.agotados || x.disp > 0).sort((a, b) => {
+      const x = a[1], y = b[1];
+      if (orden === 'nombre') return porNombre(x.nombre, y.nombre);
+      if (orden === 'cantidad') return y.disp - x.disp || porNombre(x.nombre, y.nombre);
+      if (orden === 'categoria') return rankCat(x.cats) - rankCat(y.cats) || porNombre(x.nombre, y.nombre);
+      return y.fecha.localeCompare(x.fecha) || porNombre(x.nombre, y.nombre);
+    });
+    const opt = (v: string, t: string) => `<button data-ord="${v}" class="${orden === v ? 'on' : ''}">${t}</button>`;
+    const catOrden = (a: string, b: string) => indiceCat(a) - indiceCat(b) || a.localeCompare(b);
+    $('#vista').innerHTML = `<h1>Lotes de compra</h1><button class="sec" data-ir="manejo" style="margin-top:0">Lotes de manejo (Cabeza/Medio/Cola)</button>
+    <div class="chips" style="margin-top:8px"><button data-ag="0" class="${V.agotados ? '' : 'on'}">Con inventario</button><button data-ag="1" class="${V.agotados ? 'on' : ''}">Todos</button></div>
+    <label>Ordenar por</label><div class="chips">${opt('fecha', 'Fecha')}${opt('nombre', 'Nombre')}${opt('cantidad', 'Cantidad')}${opt('categoria', 'Categoría')}</div>
+    ${l.map(([id, x]) => { const cats = [...x.cats].sort(catOrden); return `<button class="fila" data-l="${esc(id)}"><span>${esc(x.nombre)} <span class="tags">${cats.map((c) => `<span class="tag">${esc(c)}</span>`).join('')}</span><br><span class="sub">${esc(x.fecha)} · compradas ${x.comp} · ${plata(x.valor)}</span></span><b class="n">${x.disp}</b></button>`; }).join('') || '<p class="sub">No hay lotes.</p>'}`;
   },
 
   async lote() {
@@ -252,6 +285,7 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
   async mas() {
     const p = await pendientes(), ult = await meta.get<string>('ultima_sync');
     const sesion = (await supabase.auth.getSession().catch(() => ({ data: { session: null } }))).data.session;
+    const tema = temaActual();
     $('#vista').innerHTML = `<h1>Más</h1>
     <h2>Operaciones</h2>
     <div class="dos"><button class="sec" data-ir="traslados" style="margin-top:0">Traslados</button><button class="sec" data-ir="bajas" style="margin-top:0">Bajas</button></div>
@@ -261,6 +295,7 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
     <h2>Configuración</h2>
     <div class="dos"><button class="sec" data-ir="config" style="margin-top:0">Fincas y categorías</button><button class="sec" data-ir="colores" style="margin-top:0">Colores</button></div>
     <button class="sec" data-ir="usuarios">Usuarios y ganaderías</button>
+    <div class="card"><b>Tema</b><p class="sub">Automático sigue el modo claro/oscuro del celular.</p><div class="chips" style="margin-top:8px"><button data-tema-set="auto" class="${tema === 'auto' ? 'on' : ''}">Automático</button><button data-tema-set="claro" class="${tema === 'claro' ? 'on' : ''}">Claro</button><button data-tema-set="oscuro" class="${tema === 'oscuro' ? 'on' : ''}">Oscuro</button></div></div>
     <h2>Sincronización y cuenta</h2>
     <div class="card"><b>${esc(S!.email)}</b><p class="sub">${esc(S!.orgNombre)} · ${esc(S!.rol)}${S!.rol === 'consulta' ? ' (solo ver)' : ''}</p>
     ${sesion ? '' : '<div class="aviso">La sesión venció: puede seguir trabajando, pero para sincronizar debe ingresar de nuevo con señal.</div><button class="pri" data-reingreso>Ingresar de nuevo</button>'}</div>
@@ -299,10 +334,10 @@ function ampliar(url: string) { const o = document.createElement('div'); o.class
 
 // ---------- eventos ----------
 document.addEventListener('click', async (ev) => {
-  const t = (ev.target as HTMLElement).closest<HTMLElement>('[data-ir],[data-a],[data-l],[data-ag],[data-reg],[data-sync],[data-pesar],[data-ruta],[data-salir],[data-respaldo],[data-desh-ult],[data-reingreso],[data-reintentar],[data-descartar],[data-reintentar-foto],[data-descartar-foto]');
+  const t = (ev.target as HTMLElement).closest<HTMLElement>('[data-ir],[data-a],[data-l],[data-ag],[data-ord],[data-tema-set],[data-reg],[data-sync],[data-pesar],[data-ruta],[data-salir],[data-respaldo],[data-desh-ult],[data-reingreso],[data-reintentar],[data-descartar],[data-reintentar-foto],[data-descartar-foto]');
   if (!t || !S) return; const d = t.dataset;
   if (d.reg) ir('registros', { id: undefined, pesar: false, regTipo: d.reg }); else if (d.ir) ir(d.ir, { id: undefined, pesar: false, regTipo: undefined }); else if (d.a) ir('animal', { id: d.a }); else if (d.l) ir('lote', { id: d.l });
-  else if (d.ag !== undefined) ir('lotes', { agotados: d.ag === '1' }); else if (d.pesar !== undefined) ir('buscar', { pesar: true });
+  else if (d.ag !== undefined) ir('lotes', { agotados: d.ag === '1' }); else if (d.ord !== undefined) ir('lotes', { ordenLotes: d.ord }); else if (d.temaSet) { setTema(d.temaSet as Tema); await pintar(); } else if (d.pesar !== undefined) ir('buscar', { pesar: true });
   else if (d.ruta && d.url) ampliar(d.url);
   else if (d.sync !== undefined) { t.textContent = 'Sincronizando…'; const r = await sincronizar(); await cargar(); toast(r.error ? 'Error: ' + r.error : r.sinRed ? 'Sin señal: queda pendiente' : `Listo: ${r.subidas} subidas, ${r.bajadas} nuevas${r.conflictos ? ', ' + r.conflictos + ' con problema' : ''}`); await pintar(); }
   else if (d.reintentar) { await db._outbox.update(Number(d.reintentar), { estado: 'pendiente', error: undefined }); toast('Quedó en cola'); await pintar(); }
@@ -344,6 +379,8 @@ async function cambiarOrg(orgId: string, orgNombre: string, rol: string) {
 
 // ---------- arranque ----------
 async function iniciar() {
+  aplicarTema(temaActual());
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (temaActual() === 'auto') aplicarTema('auto'); });
   setRapidos((await meta.get<string[]>('rapidos')) ?? null);
   C.S = S = (await meta.get<Sesion>('sesion')) ?? null;
   if (!S) return pantallaIngreso();

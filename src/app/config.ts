@@ -4,6 +4,7 @@ import { supabase } from '../supabase.ts';
 import { C, finanzas, escribe } from './contexto.ts';
 import { $, esc, exigir, protegido, campo, limpio, chips } from './util.ts';
 import { disponibles, fincasActivas, catsActivas, coloresSugeridos, coloresRapidos, setRapidos } from './modelo.ts';
+import { colorMuestra } from './colores_ui.ts';
 
 let E: { fincaId?: string; catId?: string } = {};
 
@@ -134,7 +135,7 @@ export async function colores() {
 
   $('#vista').innerHTML = `<button class="sec" data-ir="mas" style="margin-top:0">Volver a Más</button>
   <h1>Colores</h1><p class="sub">Marque los que quiere ver como botones rápidos. Los demás quedan en "Otros".</p>
-  <div class="chips">${todos.map((c) => `<button type="button" data-qcol="${esc(c)}" class="${rap.includes(c) ? 'on' : ''}">${esc(c)} (${cuenta.get(c) ?? 0})</button>`).join('')}</div>
+  <div class="chips">${todos.map((c) => `<button type="button" data-qcol="${esc(c)}" class="${rap.includes(c) ? 'on' : ''}">${colorMuestra(c)} ${esc(c)} (${cuenta.get(c) ?? 0})</button>`).join('')}</div>
   ${escribe() && presentes.length ? `<h2>Unificar o corregir un color</h2>
   <div class="card"><label for="cde">Cambiar este color</label><select id="cde">${presentes.map((c) => `<option value="${esc(c)}">${esc(c)} (${cuenta.get(c)})</option>`).join('')}</select>
     ${campo('ca', 'Por este', '', 'list="ls-col" placeholder="Ej. Blanco"')}<datalist id="ls-col">${todos.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>

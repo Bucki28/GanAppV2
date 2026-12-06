@@ -4,6 +4,7 @@ import { registrar, uuid, deshacerOp, type Fila } from './db.ts';
 import { C, escribe, finanzas } from './contexto.ts';
 import { $, esc, kgs, num, exigir, protegido, campo, dato, chips } from './util.ts';
 import { disponibles, type AnimalV } from './modelo.ts';
+import { colorMuestra } from './colores_ui.ts';
 
 const activos = () => (C.M?.datos.lotesManejo ?? []).filter((l) => !l.deleted_at);
 const itemsActivos = () => (C.M?.datos.loteManejoItems ?? []).filter((i) => !i.deleted_at);
@@ -84,11 +85,11 @@ export async function manejo(id?: string) {
   <div class="dos">${dato('Cabezas', String(ans.length + totalSin))}${dato('Kg con chapeta', kgs(kgTotal))}</div>
   <div class="dos" style="margin-top:8px">${dato('Con chapeta', String(ans.length))}${dato('Sin chapeta', String(totalSin))}</div>
   ${escribe() ? `<h2>Agregar con chapeta</h2>${campo('lq', 'Escriba la chapeta', Q, 'placeholder="Ej. 12-4"')}
-  <div id="lr">${busq.map((a) => `<button class="fila" data-add="${esc(a.id)}"><span class="arete">${esc(a.numero)}</span><span>${esc(a.color)} · ${esc(a.cat)}<br><span class="sub">${esc(a.lote)}</span></span><b class="n">+ Agregar</b></button>`).join('') || (Q.trim() ? '<p class="sub">No hay otra chapeta disponible así.</p>' : '')}</div>
+  <div id="lr">${busq.map((a) => `<button class="fila" data-add="${esc(a.id)}"><span class="arete">${esc(a.numero)}</span><span>${colorMuestra(a.color)} ${esc(a.color)} · ${esc(a.cat)}<br><span class="sub">${esc(a.lote)}</span></span><b class="n">+ Agregar</b></button>`).join('') || (Q.trim() ? '<p class="sub">No hay otra chapeta disponible así.</p>' : '')}</div>
   <h2>Agregar sin chapeta</h2>${opciones.length ? `<label for="sd">De qué compra</label><select id="sd">${opciones.map((d) => `<option value="${esc(d.id)}">${esc(d.lote)} · ${esc(d.cat)} (libres ${d.saldo.sinChapeta - anotadasSin(d.id)})</option>`).join('')}</select>${campo('sc', 'Cuántas cabezas', '', 'inputmode="numeric"')}<div class="err" role="alert"></div><button class="pri" id="sa">Agregar al lote</button>` : '<p class="sub">No quedan cabezas sin chapeta libres.</p>'}` : ''}
   <h2>En este lote</h2>
   ${sinRows.map((i) => { const d = M.detalles.find((x) => x.id === i.detalle_categoria_id)!; return `<div class="fila"><span class="arete">S/C</span><span>${esc(d.lote)} · ${esc(d.cat)}<br><span class="sub">sin chapeta</span></span><b class="n">${i.cantidad_cabezas} cab</b>${escribe() ? `<button class="x" data-q="${esc(i.id)}" aria-label="Sacar">×</button>` : ''}</div>`; }).join('')}
-  ${ans.map((a) => { const it = mis.find((i) => i.animal_id === a.id)!; return `<div class="fila"><span class="arete">${esc(a.numero)}</span><span>${esc(a.color)} · ${esc(a.cat)}<br><span class="sub">${esc(a.lote)}</span></span><b class="n">${kgs(Number(ultimoPeso(a)?.peso_kg ?? a.pesoIngreso))}</b>${escribe() ? `<button class="x" data-q="${esc(it.id)}" aria-label="Sacar">×</button>` : ''}</div>`; }).join('')}
+  ${ans.map((a) => { const it = mis.find((i) => i.animal_id === a.id)!; return `<div class="fila"><span class="arete">${esc(a.numero)}</span><span>${colorMuestra(a.color)} ${esc(a.color)} · ${esc(a.cat)}<br><span class="sub">${esc(a.lote)}</span></span><b class="n">${kgs(Number(ultimoPeso(a)?.peso_kg ?? a.pesoIngreso))}</b>${escribe() ? `<button class="x" data-q="${esc(it.id)}" aria-label="Sacar">×</button>` : ''}</div>`; }).join('')}
   ${ans.length || totalSin ? '' : '<p class="sub">Todavía no hay animales en este lote.</p>'}
   ${finanzas() && ans.length ? `<button class="pri" id="lv">Vender con chapeta de este lote</button>` : ''}
   ${escribe() ? `<button class="sec" id="le" style="color:var(--bad)">${confBorrar === id ? 'Confirmar: eliminar el lote' : 'Eliminar lote'}</button>` : ''}`;
