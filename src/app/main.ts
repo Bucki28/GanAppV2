@@ -3,7 +3,7 @@ import { supabase } from '../supabase.ts';
 import { comprimirArchivo } from '../comprimir_navegador.ts';
 import { crearEnlaces, filaFoto } from '../fotos.ts';
 import { db, meta, registrar, uuid, deshacerOp, TABLAS, type Fila } from './db.ts';
-import { armar, aCent, disponibles, gdpAnimal, coloresRapidos, setRapidos, type AnimalV, type Modelo } from './modelo.ts';
+import { armar, aCent, disponibles, gdpAnimal, coloresRapidos, setRapidos, catsActivas, type AnimalV, type Modelo } from './modelo.ts';
 import { sincronizar, pendientes, esRed, guardarFotoLocal } from './sync.ts';
 import { $, esc, nf, plata, kgs, hoy, num, hace } from './util.ts';
 import { C, finanzas, type Sesion } from './contexto.ts';
@@ -21,6 +21,7 @@ const ico = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="current
 const I = { inicio: ico('<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/>'), buscar: ico('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'),
   lotes: ico('<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>'),
   mas: ico('<path d="M5 7h14M5 12h14M5 17h14"/>'), vender: ico('<path d="M12 20V5"/><path d="M6 11l6-6 6 6"/>'), comprar: ico('<path d="M12 4v15"/><path d="M6 13l6 6 6-6"/>'), pesar: ico('<path d="M5 20h14l-2-11H7z"/><circle cx="12" cy="6" r="2.5"/>'),
+  nacer: ico('<path d="M12 21v-7"/><path d="M12 14c0-4 3-7 7-7 0 4-3 7-7 7z"/><path d="M12 16c0-4-3-7-7-7 0 4 3 7 7 7z"/>'),
   foto: ico('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
   gastos: ico('<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>'),
   registros: ico('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'),
@@ -36,7 +37,7 @@ function toast(m: string, deshacer?: () => void | Promise<void>) {
 
 // ---------- estado ----------
 let S: Sesion | null = null, M: Modelo | null = null;
-let V: { p: string; id?: string; manejoId?: string; f: { numero: string; color: string; min: string; max: string; finca: string }; agotados: boolean; pesar: boolean } =
+let V: { p: string; id?: string; manejoId?: string; regTipo?: string; f: { numero: string; color: string; min: string; max: string; finca: string }; agotados: boolean; pesar: boolean } =
   { p: 'inicio', f: { numero: '', color: '', min: '', max: '', finca: '' }, agotados: false, pesar: false };
 const puede = () => !!S && ['propietario', 'administrador', 'operario'].includes(S.rol);
 const enlaces = crearEnlaces(supabase as any);
@@ -117,17 +118,33 @@ const fila = (a: AnimalV, u?: number) => `<button class="fila" data-a="${esc(a.i
 
 const PANTALLAS: Record<string, () => Promise<void> | void> = {
   async inicio() {
-    const m = M!, p = await pendientes(), ult = await meta.get<string>('ultima_sync');
+    const m = M!;
     const conf = [...(await db._outbox.where('estado').equals('conflicto').toArray())];
     const sin = m.detalles.reduce((n, d) => n + d.saldo.sinChapeta, 0);
-    const rev = [...new Map(m.detalles.filter((d) => d.observ).map((d) => [d.loteId, d])).values()];
+    const rev = [...new Map(m.detalles.filter((d) => d.observ?.trim()).map((d) => [d.loteId, d])).values()];
+
+    const porLoteCat = new Map<string, { loteId: string; lote: string; fecha: string; cat: string; disponibles: number; sinChapeta: number; valor: number }>();
+    for (const d of m.detalles) {
+      if (d.saldo.disponibles <= 0) continue;
+      const k = `${d.loteId}|${d.cat}`, x = porLoteCat.get(k) ?? { loteId: d.loteId, lote: d.lote, fecha: d.fecha, cat: d.cat, disponibles: 0, sinChapeta: 0, valor: 0 };
+      x.disponibles += d.saldo.disponibles; x.sinChapeta += d.saldo.sinChapeta; x.valor += d.saldo.valor;
+      if (d.fecha > x.fecha) x.fecha = d.fecha;
+      porLoteCat.set(k, x);
+    }
+    const compras = [...porLoteCat.values()].sort((a, b) => b.fecha.localeCompare(a.fecha) || a.lote.localeCompare(b.lote));
+    const ordenCats = [...new Set([...catsActivas(m).map((c) => String(c.codigo)), ...compras.map((d) => d.cat)])];
+    const grupos = ordenCats.map((cat) => {
+      const lista = compras.filter((d) => d.cat === cat);
+      return { cat, lista, total: lista.reduce((n, d) => n + d.disponibles, 0) };
+    }).filter((g) => g.lista.length);
+    const catsHero = [...new Set([...catsActivas(m).map((c) => String(c.codigo)), ...m.porCategoria.keys()])].filter((c) => m.porCategoria.has(c));
+
     $('#vista').innerHTML = `<p class="sub">${esc(S!.orgNombre)} · ${esc(S!.rol)}</p>
-    <div class="hero"><div class="sub">Cabezas en inventario</div><div class="num">${nf.format(m.cabezas)}</div><div class="sub">${nf.format(m.cabezas - sin)} con chapeta · ${nf.format(sin)} sin chapeta</div><div class="sub">Valor ${plata(m.valor)}</div>
-      <div class="cats">${[...m.porCategoria].sort((a, b) => b[1] - a[1]).map(([c, n]) => `<span>${esc(c)} ${nf.format(n)}</span>`).join('')}</div></div>
-    <div class="tiles">${puede() ? `<button data-pesar>${I.pesar}Pesar</button>` : ''}${finanzas() ? `<button data-ir="vender">${I.vender}Vender</button><button data-ir="comprar">${I.comprar}Comprar</button>` : ''}<button data-ir="ventas">${I.vender}Ventas</button><button data-ir="movimientos">${I.traslados}Movimientos</button><button data-ir="buscar">${I.buscar}Buscar</button><button data-ir="lotes">${I.lotes}Lotes</button><button data-ir="gastos">${I.gastos}Gastos</button><button data-ir="registros">${I.registros}Registros</button>${puede() ? `<button data-ir="traslados">${I.traslados}Traslados</button><button data-ir="bajas">${I.bajas}Bajas</button>` : ''}</div>
-    ${m.datos.fincas.length > 1 ? `<h2>Por finca</h2>${m.datos.fincas.filter((f) => !f.deleted_at).map((f) => `<div class="par"><span>${esc(f.nombre)}</span><b>${nf.format(disponibles(m).filter((a) => a.fincaId === f.id).length)} con chapeta · ${nf.format(Math.max(0, m.sinChapetaPorFinca.get(f.id) ?? 0))} sin chapeta</b></div>`).join('')}` : ''}
+    <div class="hero"><div class="sub">Cabezas en inventario</div><div class="num">${nf.format(m.cabezas)}</div><div class="sub">${nf.format(m.cabezas - sin)} con chapeta · ${nf.format(sin)} sin chapeta</div><div class="big" style="margin-top:10px">${plata(m.valor)}</div><div class="sub">valor del inventario</div>
+      <div class="cats">${catsHero.map((c) => `<span>${esc(c)} <b>${nf.format(m.porCategoria.get(c) ?? 0)}</b></span>`).join('')}</div></div>
+    <div class="tiles">${puede() ? `<button data-pesar>${I.pesar}Pesar</button>` : ''}${finanzas() ? `<button data-ir="vender">${I.vender}Vender</button><button data-ir="comprar">${I.comprar}Comprar</button><button data-ir="ventas">${I.vender}Ventas</button>` : ''}${puede() ? `<button data-ir="registros" data-reg="Parto">${I.nacer}Nacimiento</button>` : ''}${finanzas() ? `<button data-ir="gastos">${I.gastos}Gastos</button>` : ''}<button data-ir="movimientos">${I.traslados}Movimientos</button><button data-ir="lotes">${I.lotes}Compras</button></div>
+    <h2>Compras en inventario</h2>${compras.length ? `<p class="sub">De la llegada más reciente a la más antigua.</p>${grupos.map((g) => `<h3>${esc(g.cat)} · ${nf.format(g.total)}</h3>${g.lista.map((d) => `<button class="fila" data-l="${esc(d.loteId)}"><span>${esc(d.lote)}<br><span class="sub">${esc(d.fecha)} · ${nf.format(d.sinChapeta)} sin chapeta · ${plata(d.valor)}</span></span><b class="n">${nf.format(d.disponibles)}</b></button>`).join('')}`).join('')}` : '<p class="sub">No hay compras con inventario.</p>'}
     ${conf.length ? `<div class="aviso">Hay ${conf.length} registro(s) que el servidor rechazó. Revíselos en Más.</div>` : ''}
-    <div class="card"><b>Sincronización</b><p class="sub">Última: ${hace(ult)} · ${p.total} por subir</p><button class="sec" data-sync>Sincronizar ahora</button></div>
     ${rev.length ? `<h2>Por revisar (${rev.length})</h2><p class="sub">Toque un lote para corregirlo.</p>${rev.map((d) => `<button class="fila" data-l="${esc(d.loteId)}"><span><b>${esc(d.lote)} · ${esc(d.cat)}</b><br><span class="sub">${esc(d.observ)}</span></span></button>`).join('')}` : ''}`;
   },
 
@@ -186,7 +203,7 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
     const m = M!, por = new Map<string, { nombre: string; fecha: string; comp: number; disp: number; valor: number }>();
     for (const d of m.detalles) { const x = por.get(d.loteId) ?? { nombre: d.lote, fecha: d.fecha, comp: 0, disp: 0, valor: 0 }; x.comp += d.comprados; x.disp += d.saldo.disponibles; x.valor += d.saldo.valor; por.set(d.loteId, x); }
     const l = [...por].filter(([, x]) => V.agotados || x.disp > 0).sort((a, b) => b[1].fecha.localeCompare(a[1].fecha));
-    $('#vista').innerHTML = `<h1>Lotes de compra</h1><button class="sec" data-ir="manejo" style="margin-top:0">Lotes de manejo (Cabeza / Medio / Cola)</button><div class="chips" style="margin-top:8px"><button data-ag="0" class="${V.agotados ? '' : 'on'}">Con inventario</button><button data-ag="1" class="${V.agotados ? 'on' : ''}">Todos</button></div>
+    $('#vista').innerHTML = `<h1>Lotes de compra</h1><button class="sec" data-ir="manejo" style="margin-top:0">Lotes de manejo (Cabeza/Medio/Cola)</button><div class="chips" style="margin-top:8px"><button data-ag="0" class="${V.agotados ? '' : 'on'}">Con inventario</button><button data-ag="1" class="${V.agotados ? 'on' : ''}">Todos</button></div>
     ${l.map(([id, x]) => `<button class="fila" data-l="${esc(id)}"><span>${esc(x.nombre)}<br><span class="sub">${x.fecha} · compradas ${x.comp} · ${plata(x.valor)}</span></span><b class="n">${x.disp}</b></button>`).join('') || '<p class="sub">No hay lotes.</p>'}`;
   },
 
@@ -224,7 +241,7 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
   async bajas() { await bajas(); },
   async traslados() { await traslados(); },
   async gastos() { await gastos(); },
-  async registros() { await registros(); },
+  async registros() { const tipo = V.regTipo; V.regTipo = undefined; await registros(tipo); },
   async config() { await config(); },
   async movimientos() { await movimientos(); },
   async colores() { await colores(); },
@@ -235,19 +252,21 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
   async mas() {
     const p = await pendientes(), ult = await meta.get<string>('ultima_sync');
     const sesion = (await supabase.auth.getSession().catch(() => ({ data: { session: null } }))).data.session;
-    $('#vista').innerHTML = `<h1>Más</h1><div class="card"><b>${esc(S!.email)}</b><p class="sub">${esc(S!.orgNombre)} · ${esc(S!.rol)}${S!.rol === 'consulta' ? ' (solo ver)' : ''}</p>
-    ${sesion ? '' : '<div class="aviso">La sesión venció: puede seguir trabajando, pero para sincronizar debe ingresar de nuevo con señal.</div><button class="pri" data-reingreso>Ingresar de nuevo</button>'}</div>
-    <div class="card"><b>Sincronización</b><p class="sub">Última: ${hace(ult)} · ${p.total} por subir</p><button class="pri" data-sync>Sincronizar ahora</button></div>
-    ${p.conflictos ? `<h2>Rechazados por el servidor</h2><p class="sub">Revise y corrija; mientras tanto no se suben.</p>${p.ops.filter((o) => o.estado === 'conflicto').map((o) => `<div class="card"><b>${esc(o.cambios.map((c) => c.tabla).join(', '))}</b><div class="err">${esc(o.error ?? '')}</div><div class="dos"><button data-reintentar="${o.seq}">Reintentar</button><button data-descartar="${o.seq}">Descartar</button></div></div>`).join('')}${p.fotos.filter((f) => f.estado === 'conflicto').map((f) => `<div class="card"><b>Foto</b><div class="err">${esc(f.error ?? '')}</div><div class="dos"><button data-reintentar-foto="${esc(f.id)}">Reintentar</button><button data-descartar-foto="${esc(f.id)}">Descartar</button></div></div>`).join('')}` : ''}
+    $('#vista').innerHTML = `<h1>Más</h1>
     <h2>Operaciones</h2>
     <div class="dos"><button class="sec" data-ir="traslados" style="margin-top:0">Traslados</button><button class="sec" data-ir="bajas" style="margin-top:0">Bajas</button></div>
     <div class="dos" style="margin-top:8px"><button class="sec" data-ir="gastos" style="margin-top:0">Gastos</button><button class="sec" data-ir="registros" style="margin-top:0">Registros</button></div>
-    <div class="dos" style="margin-top:8px"><button class="sec" data-ir="manejo" style="margin-top:0">Lotes de manejo</button><button class="sec" data-ir="cambios" style="margin-top:0">Bitácora de cambios</button></div>
-    <button class="sec" data-ir="ventas">Historial de ventas</button>
-    <button class="sec" data-ir="movimientos">Movimientos de inventario</button>
-    <div class="dos" style="margin-top:8px"><button class="sec" data-ir="config" style="margin-top:0">Fincas y categorías</button><button class="sec" data-ir="colores" style="margin-top:0">Colores</button></div>
+    <div class="dos" style="margin-top:8px"><button class="sec" data-ir="manejo" style="margin-top:0">Lotes de manejo (Cabeza/Medio/Cola)</button><button class="sec" data-ir="ventas" style="margin-top:0">Historial de ventas</button></div>
+    <div class="dos" style="margin-top:8px"><button class="sec" data-ir="movimientos" style="margin-top:0">Movimientos</button><button class="sec" data-ir="cambios" style="margin-top:0">Bitácora de cambios</button></div>
+    <h2>Configuración</h2>
+    <div class="dos"><button class="sec" data-ir="config" style="margin-top:0">Fincas y categorías</button><button class="sec" data-ir="colores" style="margin-top:0">Colores</button></div>
     <button class="sec" data-ir="usuarios">Usuarios y ganaderías</button>
-    <div class="card" style="margin-top:12px"><b>Respaldo y deshacer</b><p class="sub">Guarda en un archivo todo lo que hay en este celular.</p><div class="dos"><button class="sec" data-respaldo style="margin-top:0">Respaldo</button><button class="sec" data-desh-ult style="margin-top:0">Deshacer último</button></div></div>
+    <h2>Sincronización y cuenta</h2>
+    <div class="card"><b>${esc(S!.email)}</b><p class="sub">${esc(S!.orgNombre)} · ${esc(S!.rol)}${S!.rol === 'consulta' ? ' (solo ver)' : ''}</p>
+    ${sesion ? '' : '<div class="aviso">La sesión venció: puede seguir trabajando, pero para sincronizar debe ingresar de nuevo con señal.</div><button class="pri" data-reingreso>Ingresar de nuevo</button>'}</div>
+    <div class="card"><b>Sincronización</b><p class="sub">Última: ${hace(ult)} · ${p.total} por subir${p.conflictos ? ` · ${p.conflictos} con problema` : ''}</p><button class="pri" data-sync>Sincronizar ahora</button></div>
+    ${p.conflictos ? `<h3>Rechazados por el servidor</h3><p class="sub">Revise y corrija; mientras tanto no se suben.</p>${p.ops.filter((o) => o.estado === 'conflicto').map((o) => `<div class="card"><b>${esc(o.cambios.map((c) => c.tabla).join(', '))}</b><div class="err">${esc(o.error ?? '')}</div><div class="dos"><button data-reintentar="${o.seq}">Reintentar</button><button data-descartar="${o.seq}">Descartar</button></div></div>`).join('')}${p.fotos.filter((f) => f.estado === 'conflicto').map((f) => `<div class="card"><b>Foto</b><div class="err">${esc(f.error ?? '')}</div><div class="dos"><button data-reintentar-foto="${esc(f.id)}">Reintentar</button><button data-descartar-foto="${esc(f.id)}">Descartar</button></div></div>`).join('')}` : ''}
+    <div class="dos" style="margin-top:8px"><button class="sec" data-respaldo style="margin-top:0">Respaldo</button><button class="sec" data-desh-ult style="margin-top:0">Deshacer último</button></div>
     <button class="sec" data-salir>Cerrar sesión</button>`;
   },
 };
@@ -280,9 +299,9 @@ function ampliar(url: string) { const o = document.createElement('div'); o.class
 
 // ---------- eventos ----------
 document.addEventListener('click', async (ev) => {
-  const t = (ev.target as HTMLElement).closest<HTMLElement>('[data-ir],[data-a],[data-l],[data-ag],[data-sync],[data-pesar],[data-ruta],[data-salir],[data-respaldo],[data-desh-ult],[data-reingreso],[data-reintentar],[data-descartar],[data-reintentar-foto],[data-descartar-foto]');
+  const t = (ev.target as HTMLElement).closest<HTMLElement>('[data-ir],[data-a],[data-l],[data-ag],[data-reg],[data-sync],[data-pesar],[data-ruta],[data-salir],[data-respaldo],[data-desh-ult],[data-reingreso],[data-reintentar],[data-descartar],[data-reintentar-foto],[data-descartar-foto]');
   if (!t || !S) return; const d = t.dataset;
-  if (d.ir) ir(d.ir, { id: undefined, pesar: false }); else if (d.a) ir('animal', { id: d.a }); else if (d.l) ir('lote', { id: d.l });
+  if (d.reg) ir('registros', { id: undefined, pesar: false, regTipo: d.reg }); else if (d.ir) ir(d.ir, { id: undefined, pesar: false, regTipo: undefined }); else if (d.a) ir('animal', { id: d.a }); else if (d.l) ir('lote', { id: d.l });
   else if (d.ag !== undefined) ir('lotes', { agotados: d.ag === '1' }); else if (d.pesar !== undefined) ir('buscar', { pesar: true });
   else if (d.ruta && d.url) ampliar(d.url);
   else if (d.sync !== undefined) { t.textContent = 'Sincronizando…'; const r = await sincronizar(); await cargar(); toast(r.error ? 'Error: ' + r.error : r.sinRed ? 'Sin señal: queda pendiente' : `Listo: ${r.subidas} subidas, ${r.bajadas} nuevas${r.conflictos ? ', ' + r.conflictos + ' con problema' : ''}`); await pintar(); }

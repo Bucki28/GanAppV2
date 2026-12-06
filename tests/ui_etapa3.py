@@ -83,7 +83,7 @@ try:
         assert pg.q("SELECT count(*) FROM fincas WHERE nombre='La Vega' AND deleted_at IS NULL") == '1'
 
         # 2) Traslado de chapeta 26-6 hacia La Vega
-        page.click('nav [data-ir=inicio]'); page.click('.tiles [data-ir=traslados]')
+        page.click('nav [data-ir=mas]'); page.click('[data-ir=traslados]')
         page.fill('#tq', '26-6'); page.click('[data-ta]'); page.select_option('#tdest', label='La Vega')
         page.click('#tgc'); page.wait_for_timeout(1200)
         assert not sim.rechazos, sim.rechazos
@@ -91,24 +91,24 @@ try:
         page.screenshot(path=SHOTS / 'e3_traslado.png')
 
         # 3) Registro de Parto sumando cría al inventario con valor $0
-        page.click('nav [data-ir=inicio]'); page.click('.tiles [data-ir=registros]')
-        page.click('[data-rt=Parto]'); page.fill('#rcn', 'CRIA-99'); page.fill('#rcp', '42'); page.click('[data-rcol=Blanco]')
+        page.click('nav [data-ir=inicio]'); page.click('.tiles [data-reg=Parto]')
+        page.fill('#rcn', 'CRIA-99'); page.fill('#rcp', '42'); page.click('[data-rcol=Blanco]')
         page.click('#rg'); page.wait_for_timeout(1500)
         assert not sim.rechazos, sim.rechazos
         assert pg.q("SELECT costo_ingreso FROM animales WHERE numero='CRIA-99'") == '0.00'
         assert cabezas() == 322
 
         # 4) Baja por chapeta (CRIA-99) y anulación
-        page.click('.tiles [data-ir=bajas]'); page.fill('#bq', 'CRIA-99'); page.click('[data-ba]')
+        page.click('nav [data-ir=mas]'); page.click('[data-ir=bajas]'); page.fill('#bq', 'CRIA-99'); page.click('[data-ba]')
         page.click('[data-bmot=Muerte]'); page.click('#bgc'); page.wait_for_timeout(1200)
         assert not sim.rechazos, sim.rechazos
         assert cabezas() == 321
-        page.click('.tiles [data-ir=bajas]'); page.click('[data-anb]'); page.wait_for_timeout(1200)
+        page.click('nav [data-ir=mas]'); page.click('[data-ir=bajas]'); page.click('[data-anb]'); page.wait_for_timeout(1200)
         assert not sim.rechazos, sim.rechazos
         assert cabezas() == 322
 
         # 5) Gasto con nota
-        page.click('.tiles [data-ir=gastos]'); page.click('[data-gt=Sal]'); page.fill('#gv', '180000'); page.fill('#gn', '4 bultos')
+        page.click('nav [data-ir=inicio]'); page.click('.tiles [data-ir=gastos]'); page.click('[data-gt=Sal]'); page.fill('#gv', '180000'); page.fill('#gn', '4 bultos')
         page.click('#gg'); page.wait_for_timeout(1200)
         assert not sim.rechazos, sim.rechazos
         assert pg.q("SELECT valor FROM gastos WHERE tipo='Sal'") == '180000.00'

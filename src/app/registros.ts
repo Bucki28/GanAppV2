@@ -106,8 +106,9 @@ export async function gastos() {
   })));
 }
 
-export async function registros() {
+export async function registros(tipoInicial?: string) {
   const M = C.M!, S = C.S!, fincas = fincasActivas(M), cats = catsActivas(M).map((c) => String(c.codigo));
+  if (tipoInicial && (TIPOS_REG as readonly string[]).includes(tipoInicial)) R.tipo = tipoInicial as (typeof TIPOS_REG)[number];
   const disp = disponibles(M), selAn = R.animalId ? M.porId.get(R.animalId) : undefined;
   const resAn = R.q ? D.buscarAnimales(disp.map((a) => ({ ...a, estado: 'Disponible' })), { numero: R.q }).slice(0, 8) as unknown as AnimalV[] : [];
   if (!R.fincaId && fincas[0]) R.fincaId = fincas[0].id;
