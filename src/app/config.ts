@@ -1,8 +1,8 @@
 // Configuración básica: fincas y categorías (crear, editar y anular si no están en uso).
 import { registrar, uuid, deshacerOp, type Fila } from './db.ts';
-import { C, finanzas } from './contexto.ts';
+import { C, finanzas, escribe } from './contexto.ts';
 import { $, esc, exigir, protegido, campo, limpio } from './util.ts';
-import { disponibles, fincasActivas, catsActivas } from './modelo.ts';
+import { disponibles, fincasActivas, catsActivas, coloresSugeridos } from './modelo.ts';
 
 let E: { fincaId?: string; catId?: string } = {};
 
@@ -122,4 +122,31 @@ export async function config() {
     C.toast('Categoría anulada', async () => { await deshacerOp(seq); await C.cargar(); await C.pintar(); });
     await C.cargar(); await config(); C.subir();
   })));
+}
+
+export async function colores() {
+  const M = C.M!, S = C.S!, cuenta = new Map<string, number>();
+  for (const a of disponibles(M)) cuenta.set(a.color, (cuenta.get(a.color) ?? 0) + 1);
+  const todos = [...new Set([...coloresSugeridos(M), ...cuenta.keys()])].sort((a, b) => a.localeCompare(b, 'es'));
+  const presentes = [...cuenta.keys()].sort((a, b) => a.localeCompare(b, 'es'));
+
+  $('#vista').innerHTML = `<button class="sec" data-ir="mas" style="margin-top:0">Volver a Más</button>
+  <h1>Colores</h1><p class="sub">Colores presentes en los animales disponibles.</p>
+  <div class="chips">${todos.map((c) => `<span class="card" style="padding:6px 12px;margin:0">${esc(c)} <b>(${cuenta.get(c) ?? 0})</b></span>`).join('')}</div>
+  ${escribe() && presentes.length ? `<h2>Unificar o corregir un color</h2>
+  <div class="card"><label for="cde">Cambiar este color</label><select id="cde">${presentes.map((c) => `<option value="${esc(c)}">${esc(c)} (${cuenta.get(c)})</option>`).join('')}</select>
+    ${campo('ca', 'Por este', '', 'list="ls-col" placeholder="Ej. Blanco"')}<datalist id="ls-col">${todos.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
+    <div class="err" role="alert"></div><button class="pri" id="cc-ok">Cambiar color</button></div>` : ''}`;
+
+  const ok = document.getElementById('cc-ok');
+  if (ok) ok.onclick = protegido(async () => {
+    const de = $<HTMLSelectElement>('#cde').value, a = $<HTMLInputElement>('#ca').value.trim();
+    exigir(a && a !== de, 'Escriba el color nuevo');
+    const afectados = M.datos.animales.filter((x) => !x.deleted_at && x.color === de);
+    exigir(afectados.length, 'No hay animales con ese color');
+    if (!confirm(`¿Cambiar "${de}" por "${a}" en ${afectados.length} animal(es)?`)) return;
+    const seq = await registrar(afectados.map((x) => ({ tabla: 'animales' as const, fila: { id: x.id, organizacion_id: S.orgId, color: a } as Fila })));
+    C.toast(`${afectados.length} animales ahora son ${a}`, async () => { await deshacerOp(seq); await C.cargar(); await C.pintar(); });
+    await C.cargar(); await colores(); C.subir();
+  });
 }

@@ -24,7 +24,14 @@ input,select{font:inherit;font-size:1.1rem;width:100%;min-height:48px;padding:8p
 div.fila{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .arete{display:inline-block;background:var(--tag);color:var(--tagfg);font-weight:800;border-radius:6px 6px 14px 14px;padding:5px 10px;min-width:56px;max-width:110px;text-align:center;overflow-wrap:anywhere;flex:none!important}
 .aviso{background:var(--warn);border-radius:12px;padding:10px 14px;margin:8px 0;font-size:.92rem}
+.bien{background:var(--soft);border-radius:12px;padding:10px 14px;margin:8px 0;font-size:.92rem}
 .err{color:var(--bad);font-weight:600;margin:6px 0}.err:empty{margin:0}
+details summary{display:flex;gap:12px;align-items:center;cursor:pointer;list-style:none;min-height:40px}details summary::-webkit-details-marker{display:none}
+details summary>span:last-child{flex:1;min-width:0}
+details.animal summary .n{margin-left:auto}details.animal summary>span:nth-child(2){flex:1;min-width:0}
+.in,.out{font-weight:800;border-radius:10px;padding:6px 10px;min-width:56px;text-align:center;background:var(--soft);flex:none}.out{background:var(--warn)}
+.rev{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,.9fr) auto;gap:6px;padding:6px 0}.rev input{font-size:1rem;padding:6px 8px;min-height:42px}.rev small{grid-column:1/-1;color:var(--sub)}
+.rev.mal input{border-color:var(--bad);border-width:2px}.rev.mal small{color:var(--bad);font-weight:600}.rev.ojo input{border-color:var(--tag);border-width:2px}
 .par{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent)}.par b{flex:1;min-width:0;text-align:right}.par span{flex:none;max-width:55%}
 label.boton{display:flex;align-items:center;justify-content:center;min-height:48px;width:100%;margin-top:10px;border-radius:12px;cursor:pointer;text-align:center;font-size:1rem}label.boton svg{width:22px;height:22px}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));gap:2px;z-index:5}

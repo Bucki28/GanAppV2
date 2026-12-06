@@ -2,8 +2,9 @@
 import * as D from '../dominio.ts';
 import { registrar, uuid, deshacerOp, type Fila } from './db.ts';
 import { C, finanzas } from './contexto.ts';
-import { $, esc, plata, kgs, hoy, num, dineroEnVivo, formato, centavosDe, aPesos, exigir, nf } from './util.ts';
+import { $, esc, plata, kgs, hoy, num, dineroEnVivo, formato, centavosDe, aPesos, exigir, nf, par, dato } from './util.ts';
 import { disponibles, aCent } from './modelo.ts';
+import { calcularEstadisticas, kgo, dec2 } from './movimientos.ts';
 
 interface Bloque { detId: string; fincaId: string; n: string; peso: string }
 const nueva = () => ({ destino: '', nombre: '', fecha: hoy(), doc: '', modo: 'chapeta' as 'chapeta' | 'bloque', items: [] as { id: string; peso: string }[], bloques: [] as Bloque[], precios: {} as Record<string, string>, q: '', det: '' });
@@ -107,12 +108,52 @@ export async function ventas() {
 export async function venta(id: string) {
   const M = C.M!, v = M.datos.ventas.find((x) => x.id === id && !x.deleted_at); if (!v) return C.ir('ventas');
   const r = resumenDe(id), sinPrecio = r.lineas.every((x) => !Number(x.valor_venta));
+  const itemsEst = r.lineas.map((x) => {
+    const a = x.animal_id ? M.porId.get(x.animal_id) : null, d = M.detalles.find((y) => y.id === x.detalle_categoria_id);
+    const val = aCent(x.valor_venta), cost = aCent(x.costo_base_descontado);
+    return { x, a, d, kc: a ? a.pesoIngreso : null, kv: Number(x.peso_salida_total), fc: d?.fecha ?? '', fv: String(v.fecha_venta), costo: cost, venta: Number(x.valor_venta) ? val : null };
+  });
+  const eng = calcularEstadisticas(itemsEst.filter((i) => i.a && i.kc && i.kv));
+  const porGrupo = (key: (i: (typeof itemsEst)[number]) => string, label: (k: string) => string, extraBtn?: (i: (typeof itemsEst)[number]) => string) => {
+    const map = new Map<string, typeof itemsEst>();
+    for (const i of itemsEst) { const k = key(i); const arr = map.get(k) ?? []; arr.push(i); map.set(k, arr); }
+    return [...map.entries()].map(([k, ls]) => {
+      const cab = ls.reduce((n, i) => n + i.x.cantidad_cabezas, 0), kg = ls.reduce((n, i) => n + i.kv, 0);
+      const ing = ls.reduce((n, i) => n + (i.venta ?? 0), 0), cost = ls.reduce((n, i) => n + i.costo, 0), u = ing - cost;
+      return `<div class="card"><b>${esc(label(k))}</b> <span class="sub">${cab} cab</span>${par('Kg vendidos', kgs(kg))}${ing ? par('Venta', plata(ing)) : ''}${par('Costo base', plata(cost))}${ing ? par(u < 0 ? 'Pérdida' : 'Utilidad', plata(u)) + par('Rentabilidad', pct(u, cost)) : ''}${extraBtn ? extraBtn(ls[0]!) : ''}</div>`;
+    }).join('');
+  };
+
   $('#vista').innerHTML = `<button class="sec" data-ir="ventas" style="margin-top:0">Todas las ventas</button><h1>${esc(v.nombre_venta)}</h1><p class="sub">${esc(v.fecha_venta)}${v.comprador_destino ? ' · ' + esc(v.comprador_destino) : ''}${v.documento_transporte ? ' · guía ' + esc(v.documento_transporte) : ''}</p>
   ${sinPrecio ? '<div class="aviso">Esta venta no tiene precio ni costo (venta histórica cargada con el inventario).</div>' : ''}
-  <div class="card">${[['Cabezas', String(r.cabezas)], ['Kg vendidos', kgs(r.kg)], ['Venta', plata(r.ingreso)], ['Costo base', plata(r.costo)], [r.utilidad < 0 ? 'Pérdida' : 'Utilidad', plata(r.utilidad)], ['Rentabilidad', pct(r.utilidad, r.costo)]].map(([t, x]) => `<div class="par"><span>${t}</span><b>${x}</b></div>`).join('')}</div>
-  <h2>Animales (${r.lineas.length} líneas)</h2>${r.lineas.map((x) => { const a = x.animal_id ? M.porId.get(x.animal_id) : null, d = M.detalles.find((y) => y.id === x.detalle_categoria_id); const u = aCent(x.valor_venta) - aCent(x.costo_base_descontado);
-    return `<${a ? `button data-a="${esc(a.id)}"` : 'div'} class="fila"><span class="arete">${esc(a ? a.numero : x.cantidad_cabezas + ' cab')}</span><span>${a ? esc(a.color) + ' · ' + esc(a.cat) : 'Sin chapeta · ' + esc(d?.cat ?? '')}<br><span class="sub">${esc(d?.lote ?? '')} · ${Number(x.valor_venta) ? (u < 0 ? 'pérdida ' : 'utilidad ') + plata(u) : 'sin precio'}</span></span><b class="n">${kgs(Number(x.peso_salida_total))}</b></${a ? 'button' : 'div'}>`; }).join('')}
+  <div class="card">${[['Cabezas', String(r.cabezas)], ['Kg vendidos', kgs(r.kg)], ['Peso promedio', r.cabezas ? kgs(Math.round(r.kg / r.cabezas)) : '—'],
+    ['Venta', plata(r.ingreso)], ['Costo base', plata(r.costo)], [r.utilidad < 0 ? 'Pérdida' : 'Utilidad', plata(r.utilidad)],
+    ['Utilidad por cabeza', r.cabezas ? plata(Math.round(r.utilidad / r.cabezas)) : '—'], ['Rentabilidad', pct(r.utilidad, r.costo)]].map(([t, x]) => par(t!, x!)).join('')}</div>
+  ${eng.conPeso ? `<h2>Engorde</h2><p class="sub">Promedios de ${eng.conPeso} animales con chapeta.</p><div class="dos">${dato('Peso al comprar', kgo(eng.entrada))}${dato('Peso al vender', kgo(eng.salida))}</div><div class="dos" style="margin-top:8px">${dato('Kg ganados', kgo(eng.ganados))}${dato('Ganancia diaria', eng.gdp == null ? '—' : dec2(eng.gdp) + ' kg')}</div>` : ''}
+  <h2>Por categoría</h2>${porGrupo((i) => i.a?.cat ?? i.d?.cat ?? '?', (k) => k)}
+  <h2>De qué compra salió</h2>${porGrupo((i) => i.d?.loteId ?? '?', (k) => itemsEst.find((i) => (i.d?.loteId ?? '?') === k)?.d?.lote ?? '?', (i) => i.d ? `<button class="sec" data-l="${esc(i.d.loteId)}">Ver el lote</button>` : '')}
+  <h2>Animales (${r.lineas.length} líneas)</h2>
+  ${r.lineas.length > 6 ? `<label for="bv">Buscar chapeta en esta venta</label><input id="bv" autocomplete="off" placeholder="Ej. 12-4">` : ''}
+  ${itemsEst.map(({ x, a, d, kc, kv, fc, fv, costo, venta }) => {
+    const u = venta != null ? venta - costo : null, g = a && kc && kv ? kv - kc : null, dias = fc ? D.diasEntre(fc, fv) : 0;
+    const pc = a && kc && costo ? Math.round(costo / kc) : null, pv = Number(x.precio_kg_venta) ? Math.round(Number(x.precio_kg_venta) * 100) : null;
+    const numTxt = a ? a.numero : `${x.cantidad_cabezas} cab`;
+    return `<details class="card animal" data-n="${esc(numTxt.toLowerCase())}"><summary><span class="arete">${esc(numTxt)}</span><span>${a ? esc(a.color) + ' · ' + esc(a.cat) : 'Sin chapeta · ' + esc(d?.cat ?? '')}<br><span class="sub">${esc(d?.lote ?? '')} · ${u != null ? (u < 0 ? 'pérdida ' : 'utilidad ') + plata(u) : 'sin precio'}</span></span><b class="n">${kgs(kv)}</b></summary>
+    ${par('Lote', esc(d?.lote ?? '?'))}${par('Fecha compra', fc || '—')}${par('Fecha venta', fv)}
+    ${a ? par('Peso al comprar', kgs(kc!)) : ''}${par('Peso al vender', kgs(kv))}
+    ${g != null ? par('Kg ganados', kgs(Math.round(g * 100) / 100)) + (dias > 0 ? par('Días', String(dias)) + par('Ganancia diaria', dec2(g / dias) + ' kg') : '') : ''}
+    ${pc != null ? par('Precio compra/kg', plata(pc)) : ''}${pv != null ? par('Precio venta/kg', plata(pv)) : ''}
+    ${par('Costo', plata(costo))}${venta != null ? par('Valor de venta', plata(venta)) + par(u! < 0 ? 'Pérdida' : 'Utilidad', plata(u!)) + par('Rentabilidad', pct(u!, costo)) : ''}
+    ${a ? `<button class="sec" data-a="${esc(a.id)}">Ver el animal</button>` : ''}${d ? `<button class="sec" data-l="${esc(d.loteId)}">Ver el lote</button>` : ''}</details>`;
+  }).join('')}
+  <p class="sub" id="vnada" hidden>No hay una chapeta así en esta venta.</p>
   ${finanzas() ? '<button class="sec" id="anv" style="color:var(--bad)">Anular esta venta</button><div class="err" role="alert"></div>' : ''}`;
+  const bv = document.getElementById('bv') as HTMLInputElement | null;
+  if (bv) bv.oninput = () => {
+    const q = bv.value.trim().toLowerCase(); let n = 0;
+    document.querySelectorAll<HTMLElement>('details.animal').forEach((el) => { el.hidden = !el.dataset.n!.includes(q); if (!el.hidden) n++; });
+    $('#vnada').hidden = n > 0;
+  };
   document.querySelectorAll<HTMLElement>('[data-a]').forEach((b) => (b.onclick = () => C.ir('animal', { id: b.dataset.a })));
   const an = document.getElementById('anv'); if (an) an.onclick = protegido(async () => {
     if (!confirm('¿Anular esta venta? Los animales vuelven al inventario.')) return; const ahora = new Date().toISOString(), S = C.S!;

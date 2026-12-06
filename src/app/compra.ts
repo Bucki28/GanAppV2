@@ -7,8 +7,11 @@ import { $, esc, plata, kgs, hoy, num, nf, dineroEnVivo, formato, centavosDe, aP
 interface Linea { cat: string; cab: string; kg: string; precio: string }
 interface Chap { n: string; color: string; peso: string }
 const RAPIDOS = ['Blanco', 'Rojo', 'Moro', 'Amarillo', 'Negro', 'Barcino', 'Pinto', 'Pardo'];
-const nuevo = () => ({ paso: 1, nombre: '', procedencia: '', fecha: hoy(), finca: '', flete: '', doc: '', obs: '', lineas: [{ cat: '', cab: '', kg: '', precio: '' }] as Linea[], chap: [] as Chap[][], activa: 0, color: '' });
+const nuevo = () => ({ paso: 1, nombre: '', procedencia: '', fecha: hoy(), finca: '', flete: '', doc: '', obs: '', lineas: [{ cat: '', cab: '', kg: '', precio: '' }] as Linea[], chap: [] as Chap[][], ok: [] as boolean[], tabla: null as { i: number; texto: string; filas?: { n: string; color: string; peso: string }[] } | null, activa: 0, color: '' });
 let K = nuevo();
+const NORMAL_COL: Record<string, string> = { blanca: 'Blanco', blanco: 'Blanco', amarilla: 'Amarillo', amarillo: 'Amarillo', amarsilla: 'Amarillo', roja: 'Rojo', rojo: 'Rojo', negra: 'Negro', negro: 'Negro', moro: 'Moro', mora: 'Moro', barcino: 'Barcino', barcina: 'Barcino', cafe: 'Café', 'café': 'Café', pinto: 'Pinto', pinta: 'Pinto', pardo: 'Pardo', parda: 'Pardo', osco: 'Osco', osca: 'Osco' };
+const normColor = (t: string) => { const s = t.trim(); return NORMAL_COL[s.toLowerCase()] ?? s; };
+const redondo = (n: number) => Math.round(n * 100) / 100;
 const limpio = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v !== undefined));
 const colores = () => [...new Set([...RAPIDOS, ...(C.M?.animales ?? []).slice(0, 400).map((a) => a.color).filter((c) => c && c !== 'Sin especificar')])].slice(0, 12);
 const fincasActivas = () => (C.M?.datos.fincas ?? []).filter((f) => !f.deleted_at);
@@ -59,42 +62,126 @@ function paso1() {
   document.querySelectorAll<HTMLElement>('[data-lc]').forEach((b) => (b.onclick = () => { const i = Number(b.closest<HTMLElement>('[data-li]')!.dataset.li); K.lineas[i]!.cat = b.dataset.lc!; b.parentElement!.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); resumen(); }));
   $('#mas').onclick = () => { leer(); K.lineas.push({ cat: '', cab: '', kg: '', precio: '' }); paso1(); };
   document.querySelectorAll<HTMLElement>('[data-quitar]').forEach((b) => (b.onclick = () => { leer(); K.lineas.splice(Number(b.dataset.quitar), 1); paso1(); }));
-  const validar = () => { leer(); exigir(K.nombre.trim(), 'Escriba el nombre del lote'); exigir(K.fecha, 'Elija la fecha'); exigir(K.finca, 'Elija la finca'); calcular(); };
+  const validar = () => {
+    leer(); exigir(K.nombre.trim(), 'Escriba el nombre del lote');
+    exigir(!(C.M?.datos.compras ?? []).some((c) => !c.deleted_at && String(c.nombre_lote).toLowerCase() === K.nombre.trim().toLowerCase()), 'Ya existe un lote de compra con ese nombre');
+    exigir(K.fecha, 'Elija la fecha'); exigir(K.finca, 'Elija la finca'); calcular();
+  };
   $('#sig').onclick = protegido(() => { validar(); K.chap = K.lineas.map((_, i) => K.chap[i] ?? []); K.activa = 0; K.paso = 2; paso2(); scrollTo(0, 0); });
   $('#solo').onclick = protegido(async () => { validar(); await guardar(); });
   resumen();
 }
 
+function leerTabla(texto: string): { n: string; color: string; peso: string }[] {
+  const filas = texto.split(/\r?\n/).filter((l) => l.replace(/[|;,\t ]/g, ''));
+  const sep = ['\t', '|', ';', ','].find((s) => filas.some((l) => l.includes(s))) ?? '\t';
+  const t = filas.map((l) => {
+    let c = l.split(sep).map((x) => x.trim().replace(/^"|"$/g, ''));
+    if (sep === '|') { if (c[0] === '') c = c.slice(1); if (c.at(-1) === '') c = c.slice(0, -1); }
+    return c;
+  });
+  if (t.length && t[0]!.some((x) => /chapeta|n[uú]mero|color|peso/i.test(x))) {
+    const h = t.shift()!.map((x) => x.toLowerCase()), pos = (re: RegExp) => h.findIndex((x) => re.test(x));
+    const [ic, icol, ip] = [pos(/chapeta|n[uú]m/), pos(/color/), pos(/peso|kg/)];
+    return t.map((c) => ({ n: c[ic] ?? '', color: normColor(c[icol] ?? ''), peso: c[ip] ?? '' }));
+  }
+  return t.map((c) => {
+    if (c.length >= 3) return { n: c[0] ?? '', color: normColor(c[1] ?? ''), peso: c[2] ?? '' };
+    const f = { n: '', color: '', peso: '' };
+    if (c.length && Number.isFinite(num(c.at(-1) ?? ''))) f.peso = c.pop()!;
+    for (const x of c) { if (NORMAL_COL[x.toLowerCase()]) f.color = normColor(x); else f.n = x; }
+    return f;
+  });
+}
+
+function revisarFila(f: { n: string; color: string; peso: string }, todas: { n: string }[], ya: Chap[]) {
+  const p = num(f.peso), mal = !(p > 0), avisos: string[] = [], ch = f.n.trim().toLowerCase();
+  if (mal) avisos.push('Falta el peso o no es un número'); else if (p < 50 || p > 800) avisos.push('Peso poco común: confírmelo');
+  if (!ch || ch === '-') avisos.push('Sin chapeta');
+  else {
+    if (todas.filter((x) => x.n.trim().toLowerCase() === ch).length > 1) avisos.push('Chapeta repetida en la tabla');
+    if (ya.some((x) => x.n.trim().toLowerCase() === ch)) avisos.push('Ya agregada en esta compra');
+    const e = (C.M?.animales ?? []).filter((a) => a.estado === 'Disponible' && a.numero.toLowerCase() === ch);
+    if (e.length) avisos.push(`Ya hay una chapeta ${f.n.trim()} en inventario (${e.map((a) => a.color).join(', ')})`);
+  }
+  if (!f.color.trim()) avisos.push('Sin color');
+  return { mal, avisos };
+}
+
 function paso2() {
   const r = calcular(), i = Math.min(K.activa, r.length - 1), l = r[i]!, rows = K.chap[i] ?? (K.chap[i] = []);
   const conCh = r.map((_, j) => (K.chap[j] ?? []).length);
+  const sumaPesos = redondo(rows.reduce((n, x) => n + num(x.peso), 0));
+  const dif = redondo(l.kg - sumaPesos);
+  const tbl = K.tabla?.i === i ? K.tabla : null;
+
   $('#vista').innerHTML = `<h1>Chapetas de la compra</h1><p class="sub">Paso 2 de 2: es opcional. Lo que no registre queda en bloque y puede ponerle chapeta después desde el lote.</p>
   <div class="chips">${r.map((x, j) => `<button data-t="${j}" class="${j === i ? 'on' : ''}">${esc(x.categoria)} · ${conCh[j]}/${x.cabezas}</button>`).join('')}</div>
   <div class="card"><b>${esc(l.categoria)}</b> <span class="sub">${l.cabezas} cabezas · ${kgs(l.kg)} · ${plata(l.valorTotal)}</span><p class="sub">Con chapeta: ${rows.length} · sin chapeta: ${l.cabezas - rows.length}</p></div>
   <div class="card"><label for="xn">Chapeta</label><input id="xn" autocomplete="off" autocapitalize="off" placeholder="12-4">
   <label>Color</label>${chips('data-xc', colores(), K.color)}
   <label for="xp">Peso (kg)</label><input id="xp" inputmode="decimal" autocomplete="off"><div class="err" role="alert"></div><button class="pri" id="xa">Agregar y seguir con otro</button></div>
-  <details class="card"><summary>Pegar una tabla de Excel (chapeta, color, peso)</summary><textarea id="tt" rows="5" style="width:100%" placeholder="12-4&#9;Blanco&#9;250"></textarea><button class="sec" id="tl">Revisar y agregar</button></details>
-  ${rows.map((x, j) => `<div class="fila"><span class="arete">${esc(x.n)}</span><span>${esc(x.color || 'Sin color')}</span><b class="n">${kgs(num(x.peso))}</b><button class="x" data-q="${j}" aria-label="Quitar" style="min-width:40px;min-height:40px;padding:0;color:var(--bad)">×</button></div>`).join('')}
+  ${tbl?.filas ? `<div class="card"><b>Revise antes de agregar (${tbl.filas.length})</b>
+    ${tbl.filas.some((f) => !f.color.trim()) ? `<label>Poner color a las filas sin color</label>${chips('data-tc', colores(), '')}` : ''}
+    <div id="tr">${tbl.filas.map((f, j) => `<div class="rev" data-j="${j}"><input aria-label="Chapeta fila ${j + 1}" data-tf="n" data-j="${j}" value="${esc(f.n)}" placeholder="Chapeta"><input aria-label="Color fila ${j + 1}" data-tf="color" data-j="${j}" value="${esc(f.color)}" placeholder="Color"><input aria-label="Peso fila ${j + 1}" data-tf="peso" data-j="${j}" value="${esc(f.peso)}" placeholder="Peso" inputmode="decimal"><button class="x" data-tq="${j}" aria-label="Quitar fila">×</button><small></small></div>`).join('')}</div>
+    <div id="ts"></div><div class="err" role="alert"></div><button class="pri" id="ta">Agregar estos animales</button><button class="sec" id="tx">Cancelar tabla</button></div>`
+  : `<details class="card"><summary>Cargar una tabla (Excel o CSV)</summary><textarea id="tt" rows="5" style="width:100%" placeholder="12-4&#9;Blanco&#9;250">${esc(tbl?.texto ?? '')}</textarea><label for="tfile">O elegir archivo CSV / TSV</label><input type="file" id="tfile" accept=".csv,.txt,.tsv"><button class="sec" id="tl">Revisar la tabla</button></details>`}
+  ${rows.map((x, j) => `<div class="fila"><span class="arete">${esc(x.n)}</span><span>${esc(x.color || 'Sin color')}</span><b class="n">${kgs(num(x.peso))}</b><button class="x" data-q="${j}" aria-label="Quitar">×</button></div>`).join('')}
+  ${rows.length === l.cabezas ? (dif === 0 ? `<div class="bien">Los pesos cuadran: ${kgs(sumaPesos)}.</div>`
+    : `<div class="aviso">Los animales suman <b>${kgs(sumaPesos)}</b> y el total es <b>${kgs(l.kg)}</b>: ${dif > 0 ? 'faltan' : 'sobran'} <b>${kgs(Math.abs(dif))}</b>. Puede corregir un peso o confirmar.<label class="check"><input type="checkbox" id="kok" ${K.ok[i] ? 'checked' : ''}>Dejar así: pago por ${kgs(l.kg)} y el costo se reparte según el peso de cada animal</label></div>`) : ''}
   <div class="dos"><button id="atras">Volver al paso 1</button><button class="pri" id="gc" style="margin-top:0">Guardar compra</button></div><div class="err" role="alert" id="errg"></div>`;
+
   document.querySelectorAll<HTMLElement>('[data-t]').forEach((b) => (b.onclick = () => { K.activa = Number(b.dataset.t); paso2(); }));
   document.querySelectorAll<HTMLElement>('[data-xc]').forEach((b) => (b.onclick = () => { K.color = K.color.toLowerCase() === b.dataset.xc!.toLowerCase() ? '' : b.dataset.xc!; document.querySelectorAll('[data-xc]').forEach((x) => x.classList.toggle('on', x === b && !!K.color)); }));
   $('#xa').onclick = protegido(() => {
     const n = $<HTMLInputElement>('#xn').value.trim(), p = num($<HTMLInputElement>('#xp').value);
     exigir(n, 'Escriba la chapeta'); exigir(p > 0, 'Escriba el peso en kg'); exigir(rows.length < l.cabezas, `Ya registró las ${l.cabezas} cabezas de esta categoría`);
     if (rows.some((x) => x.n.toLowerCase() === n.toLowerCase()) && !confirm(`Ya agregó una chapeta ${n} en esta compra. ¿Agregar otra igual?`)) return;
-    rows.push({ n, color: K.color, peso: String(p) }); paso2(); $<HTMLInputElement>('#xn').focus();
+    rows.push({ n, color: K.color, peso: String(p) }); K.ok[i] = false; paso2(); $<HTMLInputElement>('#xn').focus();
   });
   $('#xp').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') $('#xa').click(); });
-  document.querySelectorAll<HTMLElement>('[data-q]').forEach((b) => (b.onclick = () => { rows.splice(Number(b.dataset.q), 1); paso2(); }));
-  $('#tl').onclick = protegido(() => {
-    const filas = $<HTMLTextAreaElement>('#tt').value.split(/\r?\n/).filter((x) => x.trim()).map((x) => { let c = x.split(/\t|;|\|/).map((y) => y.trim()); if (c.length === 1) c = x.split(',').map((y) => y.trim()); return c; });
-    exigir(filas.length, 'Pegue al menos una fila'); exigir(rows.length + filas.length <= l.cabezas, `Con esa tabla pasaría de las ${l.cabezas} cabezas`);
-    const nuevas = filas.map((c, j) => { const n = c[0] ?? '', peso = num(c.at(-1) ?? ''), color = c.length >= 3 ? c[1] ?? '' : ''; exigir(n && peso > 0, `Fila ${j + 1}: falta la chapeta o el peso`); return { n, color, peso: String(peso) }; });
-    rows.push(...nuevas); paso2();
+  document.querySelectorAll<HTMLElement>('[data-q]').forEach((b) => (b.onclick = () => { rows.splice(Number(b.dataset.q), 1); K.ok[i] = false; paso2(); }));
+  const kok = document.getElementById('kok') as HTMLInputElement | null; if (kok) kok.onchange = () => { K.ok[i] = kok.checked; };
+
+  const tfile = document.getElementById('tfile') as HTMLInputElement | null;
+  if (tfile) tfile.onchange = () => { const f = tfile.files?.[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { $<HTMLTextAreaElement>('#tt').value = String(rd.result ?? ''); }; rd.readAsText(f); };
+  const tl = document.getElementById('tl');
+  if (tl) tl.onclick = protegido(() => {
+    const txt = $<HTMLTextAreaElement>('#tt').value; const filas = leerTabla(txt);
+    exigir(filas.length, 'No encontré filas válidas'); exigir(rows.length + filas.length <= l.cabezas, `Con esa tabla pasaría de las ${l.cabezas} cabezas`);
+    K.tabla = { i, texto: txt, filas }; paso2();
   });
+
+  if (tbl?.filas) {
+    const verTabla = () => {
+      let mal = 0, av = 0, tot = 0;
+      tbl.filas!.forEach((f, j) => {
+        const rv = revisarFila(f, tbl.filas!, rows), el = document.querySelector<HTMLElement>(`.rev[data-j="${j}"]`)!;
+        el.className = 'rev' + (rv.mal ? ' mal' : rv.avisos.length ? ' ojo' : '');
+        el.querySelector('small')!.textContent = rv.avisos.join(' · ');
+        if (rv.mal) mal++; else { tot += num(f.peso); if (rv.avisos.length) av++; }
+      });
+      $('#ts').innerHTML = `<div class="${mal || av ? 'aviso' : 'bien'}">Completas: ${tbl.filas!.length - mal - av} · con aviso: ${av} · por corregir: ${mal}. Peso total: ${kgs(redondo(tot))}</div>`;
+    };
+    verTabla();
+    document.querySelectorAll<HTMLInputElement>('[data-tf]').forEach((inp) => (inp.oninput = () => { (tbl.filas![Number(inp.dataset.j)] as any)[inp.dataset.tf!] = inp.value; verTabla(); }));
+    document.querySelectorAll<HTMLElement>('[data-tc]').forEach((b) => (b.onclick = () => { tbl.filas!.forEach((f) => { if (!f.color.trim()) f.color = b.dataset.tc!; }); paso2(); }));
+    document.querySelectorAll<HTMLElement>('[data-tq]').forEach((b) => (b.onclick = () => { tbl.filas!.splice(Number(b.dataset.tq), 1); if (!tbl.filas!.length) K.tabla = null; paso2(); }));
+    $('#tx').onclick = () => { K.tabla = null; paso2(); };
+    $('#ta').onclick = protegido(() => {
+      exigir(!tbl.filas!.some((f) => revisarFila(f, tbl.filas!, rows).mal), 'Corrija o quite las filas en rojo');
+      exigir(rows.length + tbl.filas!.length <= l.cabezas, `Con esa tabla pasaría de las ${l.cabezas} cabezas`);
+      for (const f of tbl.filas!) rows.push({ n: f.n.trim() || '-', color: normColor(f.color), peso: String(num(f.peso)) });
+      K.tabla = null; K.ok[i] = false; paso2();
+    });
+  }
   $('#atras').onclick = () => { K.paso = 1; paso1(); };
-  $('#gc').onclick = protegido(async () => { await guardar(); });
+  $('#gc').onclick = protegido(async () => {
+    exigir(!K.tabla?.filas, 'Hay una tabla sin agregar: agréguela o cancélela');
+    const xn = ($('#xn') as HTMLInputElement | null)?.value.trim(), xp = ($('#xp') as HTMLInputElement | null)?.value.trim();
+    exigir(!xn && !xp, 'Hay un animal escrito sin agregar: toque "Agregar y seguir con otro" o borre los campos');
+    await guardar();
+  });
 }
 
 async function guardar() {
@@ -104,11 +191,15 @@ async function guardar() {
   let animales = 0;
   r.forEach((x, i) => {
     const rows = K.chap[i] ?? [], detId = uuid();
+    const pesos = rows.map((c) => num(c.peso));
+    if (rows.length === x.cabezas) {
+      const dif = redondo(x.kg - pesos.reduce((a, b) => a + b, 0));
+      exigir(dif === 0 || K.ok[i], `Los pesos de ${x.categoria} no cuadran con ${kgs(x.kg)}: corríjalos o marque "Dejar así"`);
+    }
     cambios.push({ tabla: 'compra_detalle_categoria', fila: { id: detId, organizacion_id: S.orgId, compra_lote_id: loteId, categoria: x.categoria, cabezas_compradas: x.cabezas, kg_totales_compra: x.kg,
       precio_kg_compra: aPesos(x.precioKg), flete_asignado: aPesos(x.fleteAsignado), precio_kg_finca: Math.round(x.precioKgFinca) / 100, valor_total_compra: aPesos(x.valorTotal), deleted_at: null } });
     if (!rows.length) return;
-    const pesos = rows.map((c) => num(c.peso));
-    const costos = rows.length === x.cabezas ? D.costearTodos({ cabezasCompradas: x.cabezas, kgCompra: x.kg, valorTotal: x.valorTotal }, pesos) : D.costearCompra({ cabezasCompradas: x.cabezas, kgCompra: x.kg, valorTotal: x.valorTotal }, pesos).costos;
+    const costos = rows.length === x.cabezas ? D.costearTodos({ cabezasCompradas: x.cabezas, kgCompra: x.kg, valorTotal: x.valorTotal }, pesos, 1) : D.costearCompra({ cabezasCompradas: x.cabezas, kgCompra: x.kg, valorTotal: x.valorTotal }, pesos).costos;
     rows.forEach((c, j) => { animales++; cambios.push({ tabla: 'animales', fila: { id: uuid(), organizacion_id: S.orgId, detalle_categoria_id: detId, finca_inicial_id: K.finca, numero: c.n, color: c.color || 'Sin especificar', categoria: x.categoria, peso_ingreso: pesos[j]!, peso_estimado: false, costo_ingreso: aPesos(costos[j]!), deleted_at: null } }); });
   });
   const seq = await registrar(cambios); const nombre = K.nombre.trim(); K = nuevo(); await C.cargar();
@@ -134,7 +225,15 @@ export async function accionesLote(loteId: string) {
     <div class="dos"><div><label>Peso de compra (si lo tiene)</label><input data-pc inputmode="decimal"></div><div><label>Peso de hoy (opcional)</label><input data-ph inputmode="decimal"></div></div>
     ${f.length > 1 ? `<label>Finca</label><select data-f>${f.map((x) => `<option value="${esc(x)}">${esc(M.fincaNombre(x))}</option>`).join('')}</select>` : ''}
     <p class="sub">Sin peso de compra se usa el promedio del lote y el peso de hoy queda como primer pesaje.</p><div class="err" role="alert"></div><button class="pri" data-ga>Agregar chapeta</button></div>`; }).join('')}
-  ${puedeAnular ? `<div class="card"><b>Anular la compra</b><p class="sub">Solo se puede si no tiene animales ni movimientos.</p><button class="sec" id="anular" style="color:var(--bad)">Anular esta compra</button></div>` : ''}`);
+  ${puedeAnular ? `<div class="card"><b>Anular la compra</b><p class="sub">Solo se puede si no tiene animales ni movimientos.</p><button class="sec" id="anular" style="color:var(--bad)">Anular esta compra</button></div>` : ''}
+  ${finanzas() ? `<div class="card"><b>Corregir datos de la compra</b><p class="sub">Cambie categoría, cabezas, kg o valor si hubo un error.</p>
+    ${ds.map((d) => `<details style="margin-top:8px" data-edit="${esc(d.id)}"><summary><b>Editar ${esc(d.cat)}</b> <span class="sub">${d.comprados} cab · ${kgs(d.kg)} · ${plata(d.valor)}</span></summary>
+      <label>Categoría</label>${chips('data-ecat', cats(), d.cat)}
+      <div class="dos"><div><label>Cabezas</label><input data-ecab inputmode="numeric" value="${d.comprados}"></div><div><label>Kg totales</label><input data-ekg inputmode="decimal" value="${d.kg}"></div></div>
+      ${plataCampo('ev' + d.id, 'Valor total', d.valor ? String(d.valor / 100) : '0').replace('<input ', '<input data-ev ')}
+      <label>Motivo del cambio (obligatorio)</label><input data-emot autocomplete="off" placeholder="Ej. Ajuste de inventario">
+      ${d.observ ? '<label class="check" style="margin-top:8px"><input type="checkbox" data-eres>Con esto queda resuelto el aviso</label>' : ''}
+      <div class="err" role="alert"></div><button class="pri" data-egu>Guardar corrección</button></details>`).join('')}</div>` : ''}`);
   const aquí = (b: HTMLElement) => b.closest<HTMLElement>('[data-comp],[data-ch]')!;
   document.querySelectorAll<HTMLInputElement>('[data-v]').forEach((e) => (e.oninput = () => dineroEnVivo(e)));
   document.querySelectorAll<HTMLElement>('[data-cc]').forEach((b) => (b.onclick = () => { const k = aquí(b); k.dataset.color = k.dataset.color?.toLowerCase() === b.dataset.cc!.toLowerCase() ? '' : b.dataset.cc!; k.querySelectorAll('[data-cc]').forEach((x) => x.classList.toggle('on', x === b && !!k.dataset.color)); }));
@@ -154,11 +253,56 @@ export async function accionesLote(loteId: string) {
     exigir(pc === undefined || pc > 0, 'El peso de compra no es válido'); exigir(ph === undefined || ph > 0, 'El peso de hoy no es válido');
     if (M.animales.some((a) => a.numero.toLowerCase() === n.toLowerCase() && a.estado === 'Disponible') && !confirm(`Ya hay una chapeta ${n} en inventario. ¿Agregar otra igual?`)) return;
     const r = D.asignarChapeta({ cabezasCompradas: d.comprados, kgCompra: d.kg, valorTotal: d.valor }, d.saldo, pc);
+    if (d.saldo.sinChapeta === 1 && !confirm(`Es la última cabeza sin chapeta. Recibe todo el valor que queda, ${plata(d.saldo.valorSinChapeta)}. ¿Confirmar y guardar?`)) return;
     const fincas = fincasCon(d), finca = k.querySelector<HTMLSelectElement>('[data-f]')?.value ?? fincas[0]; exigir(finca, 'No hay finca con cabezas sin chapeta de este lote');
     const id = uuid(), cambios: { tabla: any; fila: Fila }[] = [{ tabla: 'animales', fila: { id, organizacion_id: S.orgId, detalle_categoria_id: d.id, finca_inicial_id: finca!, numero: n, color: k.dataset.color || 'Sin especificar', categoria: d.cat, peso_ingreso: r.pesoIngreso, peso_estimado: r.pesoEstimado, costo_ingreso: aPesos(r.costoIngreso), deleted_at: null } }];
     if (r.pesoEstimado && ph) cambios.push({ tabla: 'pesajes_control', fila: { id: uuid(), organizacion_id: S.orgId, animal_id: id, fecha: hoy(), peso_kg: ph, nota: 'Peso al poner la chapeta', deleted_at: null } });
     const seq = await registrar(cambios);
     C.toast(`Chapeta ${n} agregada · costo ${plata(r.costoIngreso)}`, async () => { await deshacerOp(seq); await C.cargar(); await C.pintar(); }); await C.cargar(); await C.pintar(); C.subir();
+  })));
+  document.querySelectorAll<HTMLElement>('[data-ecat]').forEach((b) => (b.onclick = () => {
+    const box = b.closest<HTMLElement>('[data-edit]')!;
+    box.dataset.cat = b.dataset.ecat!;
+    box.querySelectorAll('[data-ecat]').forEach((x) => x.classList.toggle('on', x === b));
+  }));
+  document.querySelectorAll<HTMLInputElement>('[data-ev]').forEach((e) => (e.oninput = () => dineroEnVivo(e)));
+  document.querySelectorAll<HTMLElement>('[data-egu]').forEach((b) => (b.onclick = protegido(async () => {
+    const box = b.closest<HTMLElement>('[data-edit]')!, d = ds.find((x) => x.id === box.dataset.edit)!, fila = M.datos.detalles.find((x) => x.id === d.id)!;
+    const cat = box.dataset.cat || d.cat, cab = num(box.querySelector<HTMLInputElement>('[data-ecab]')!.value), kg = num(box.querySelector<HTMLInputElement>('[data-ekg]')!.value);
+    const valC = centavosDe(box.querySelector<HTMLInputElement>('[data-ev]')!.value), motivo = box.querySelector<HTMLInputElement>('[data-emot]')!.value.trim();
+    const res = box.querySelector<HTMLInputElement>('[data-eres]')?.checked;
+    exigir(Number.isInteger(cab) && cab > 0, 'Las cabezas deben ser un entero positivo');
+    exigir(kg >= 0, 'Kg inválidos'); exigir(!Number.isNaN(valC) && valC >= 0, 'Escriba el valor (puede ser $0)');
+    exigir(motivo, 'Escriba el motivo del cambio');
+
+    const as = M.animales.filter((a) => a.detId === d.id);
+    const salidas = [...M.datos.ventaDet, ...M.datos.bajas].filter((x) => !x.deleted_at && x.detalle_categoria_id === d.id);
+    const s = D.calcularSaldo({ cabezasCompradas: cab, kgCompra: kg, valorTotal: valC }, as.map((a) => ({ id: a.id, pesoIngreso: a.pesoIngreso, costoIngreso: a.costo })),
+      salidas.map((x) => ({ animalId: x.animal_id ?? undefined, cabezas: x.cantidad_cabezas, costo: Math.round(Number(x.costo_base_descontado) * 100) })));
+    exigir(s.sinChapeta >= 0, 'Hay más animales con chapeta o salidas que esas cabezas');
+
+    const cambios: { tabla: any; fila: Fila }[] = [];
+    const cambiaVal = valC !== d.valor;
+    if (cambiaVal && s.sinChapeta === 0 && as.length > 0) {
+      exigir(!salidas.length, 'Esta compra ya tiene salidas y no quedan cabezas sin chapeta: no se puede cambiar el valor');
+      const nuevosCostos = D.repartir(valC, as.map((a) => a.pesoIngreso));
+      as.forEach((a, idx) => cambios.push({ tabla: 'animales', fila: { id: a.id, organizacion_id: S.orgId, costo_ingreso: aPesos(nuevosCostos[idx]!) } as Fila }));
+    } else {
+      exigir(s.valorSinChapeta >= 0 && s.valor >= 0, 'El valor es menor que lo ya asignado a chapetas y salidas');
+    }
+
+    const valor = aPesos(valC), flete = Number(fila.flete_asignado ?? 0);
+    cambios.push({ tabla: 'compra_detalle_categoria', fila: { id: d.id, organizacion_id: S.orgId, categoria: cat, cabezas_compradas: cab, kg_totales_compra: kg,
+      valor_total_compra: valor, precio_kg_compra: kg > 0 ? Math.round(((Math.max(0, valor - flete)) / kg) * 1e4) / 1e4 : 0,
+      precio_kg_finca: kg > 0 ? Math.round((valor / kg) * 1e4) / 1e4 : 0 } as Fila });
+    const loteRow = M.datos.compras.find((c) => c.id === loteId);
+    const obsPrev = String(loteRow?.observaciones ?? '');
+    const obsNew = res ? null : (obsPrev ? `${obsPrev} | ${hoy()}: ${motivo}` : `${hoy()}: ${motivo}`);
+    cambios.push({ tabla: 'compras_lote', fila: { id: loteId, organizacion_id: S.orgId, observaciones: obsNew } as Fila });
+
+    const seq = await registrar(cambios);
+    C.toast('Corrección guardada', async () => { await deshacerOp(seq); await C.cargar(); await C.pintar(); });
+    await C.cargar(); await C.pintar(); C.subir();
   })));
   const an = document.getElementById('anular'); if (an) an.onclick = protegido(async () => {
     if (!confirm('¿Anular esta compra? Solo se puede si no tiene movimientos.')) return; const ahora = new Date().toISOString();

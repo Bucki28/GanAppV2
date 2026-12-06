@@ -12,7 +12,8 @@ import { vender, ventas, venta } from './venta.ts';
 import { bajas, htmlBajaAnimal, activarBajaAnimal } from './bajas.ts';
 import { traslados, htmlTrasladosAnimal, activarTrasladosAnimal } from './traslados.ts';
 import { gastos, registros } from './registros.ts';
-import { config } from './config.ts';
+import { config, colores } from './config.ts';
+import { movimientos, calcularEstadisticas, kgo, dec2 } from './movimientos.ts';
 
 // ---------- utilidades ----------
 const ico = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -81,7 +82,7 @@ async function refrescar() { await cargar(); if (!document.activeElement || !(do
 async function pintar() {
   if (!S || !M) return;
   const marca = ({ animal: 'buscar', lote: 'lotes', ventas: 'vender', venta: 'vender', compra: 'comprar',
-    bajas: 'mas', traslados: 'mas', gastos: 'mas', registros: 'mas', config: 'mas' } as Record<string, string>)[V.p] ?? V.p;
+    movimientos: 'inicio', bajas: 'mas', traslados: 'mas', gastos: 'mas', registros: 'mas', config: 'mas', colores: 'mas' } as Record<string, string>)[V.p] ?? V.p;
   const items: [string, string][] = [['inicio', 'Inicio'], ['buscar', 'Buscar'], ['lotes', 'Lotes'], ...(finanzas() ? [['vender', 'Vender'], ['comprar', 'Comprar']] as [string, string][] : []), ['mas', 'Más']];
   $('nav').innerHTML = items.map(([p, t]) =>
     `<button data-ir="${p}" class="${marca === p ? 'on' : ''}">${(I as any)[p] ?? ico('<circle cx="12" cy="12" r="4"/>')}<span>${t}</span></button>`).join('');
@@ -101,13 +102,16 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
   async inicio() {
     const m = M!, p = await pendientes(), ult = await meta.get<string>('ultima_sync');
     const conf = [...(await db._outbox.where('estado').equals('conflicto').toArray())];
+    const sin = m.detalles.reduce((n, d) => n + d.saldo.sinChapeta, 0);
+    const rev = [...new Map(m.detalles.filter((d) => d.observ).map((d) => [d.loteId, d])).values()];
     $('#vista').innerHTML = `<p class="sub">${esc(S!.orgNombre)} · ${esc(S!.rol)}</p>
-    <div class="hero"><div class="sub">Cabezas en inventario</div><div class="num">${nf.format(m.cabezas)}</div><div class="sub">Valor ${plata(m.valor)}</div>
+    <div class="hero"><div class="sub">Cabezas en inventario</div><div class="num">${nf.format(m.cabezas)}</div><div class="sub">${nf.format(m.cabezas - sin)} con chapeta · ${nf.format(sin)} sin chapeta</div><div class="sub">Valor ${plata(m.valor)}</div>
       <div class="cats">${[...m.porCategoria].sort((a, b) => b[1] - a[1]).map(([c, n]) => `<span>${esc(c)} ${nf.format(n)}</span>`).join('')}</div></div>
-    <div class="tiles">${puede() ? `<button data-pesar>${I.pesar}Pesar</button>` : ''}${finanzas() ? `<button data-ir="vender">${I.vender}Vender</button><button data-ir="comprar">${I.comprar}Comprar</button>` : ''}<button data-ir="buscar">${I.buscar}Buscar</button><button data-ir="lotes">${I.lotes}Lotes</button><button data-ir="gastos">${I.gastos}Gastos</button><button data-ir="registros">${I.registros}Registros</button>${puede() ? `<button data-ir="traslados">${I.traslados}Traslados</button><button data-ir="bajas">${I.bajas}Bajas</button>` : ''}</div>
+    <div class="tiles">${puede() ? `<button data-pesar>${I.pesar}Pesar</button>` : ''}${finanzas() ? `<button data-ir="vender">${I.vender}Vender</button><button data-ir="comprar">${I.comprar}Comprar</button>` : ''}<button data-ir="ventas">${I.vender}Ventas</button><button data-ir="movimientos">${I.traslados}Movimientos</button><button data-ir="buscar">${I.buscar}Buscar</button><button data-ir="lotes">${I.lotes}Lotes</button><button data-ir="gastos">${I.gastos}Gastos</button><button data-ir="registros">${I.registros}Registros</button>${puede() ? `<button data-ir="traslados">${I.traslados}Traslados</button><button data-ir="bajas">${I.bajas}Bajas</button>` : ''}</div>
     ${m.datos.fincas.length > 1 ? `<h2>Por finca</h2>${m.datos.fincas.filter((f) => !f.deleted_at).map((f) => `<div class="par"><span>${esc(f.nombre)}</span><b>${nf.format(disponibles(m).filter((a) => a.fincaId === f.id).length)} con chapeta · ${nf.format(Math.max(0, m.sinChapetaPorFinca.get(f.id) ?? 0))} sin chapeta</b></div>`).join('')}` : ''}
     ${conf.length ? `<div class="aviso">Hay ${conf.length} registro(s) que el servidor rechazó. Revíselos en Más.</div>` : ''}
-    <div class="card"><b>Sincronización</b><p class="sub">Última: ${hace(ult)} · ${p.total} por subir</p><button class="sec" data-sync>Sincronizar ahora</button></div>`;
+    <div class="card"><b>Sincronización</b><p class="sub">Última: ${hace(ult)} · ${p.total} por subir</p><button class="sec" data-sync>Sincronizar ahora</button></div>
+    ${rev.length ? `<h2>Por revisar (${rev.length})</h2><p class="sub">Toque un lote para corregirlo.</p>${rev.map((d) => `<button class="fila" data-l="${esc(d.loteId)}"><span><b>${esc(d.lote)} · ${esc(d.cat)}</b><br><span class="sub">${esc(d.observ)}</span></span></button>`).join('')}` : ''}`;
   },
 
   async buscar() {
@@ -169,11 +173,26 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
   async lote() {
     const m = M!, ds = m.detalles.filter((d) => d.loteId === V.id); if (!ds.length) return ir('lotes');
     const as = m.animales.filter((a) => a.loteId === V.id && a.estado === 'Disponible');
+    const detIds = new Set(ds.map((d) => d.id));
+    const ventasLote = m.datos.ventaDet.filter((x) => !x.deleted_at && detIds.has(x.detalle_categoria_id) && m.datos.ventas.some((v) => v.id === x.venta_id && !v.deleted_at));
+    const bajasLote = m.datos.bajas.filter((x) => !x.deleted_at && detIds.has(x.detalle_categoria_id));
+    const est = calcularEstadisticas(ventasLote.map((x) => {
+      const a = x.animal_id ? m.porId.get(x.animal_id) : null, v = m.datos.ventas.find((y) => y.id === x.venta_id)!;
+      return { kc: a ? a.pesoIngreso : null, kv: Number(x.peso_salida_total), fc: ds[0]!.fecha, fv: String(v.fecha_venta), costo: aCent(x.costo_base_descontado), venta: Number(x.valor_venta) ? aCent(x.valor_venta) : null };
+    }));
     $('#vista').innerHTML = `<button class="sec" data-ir="lotes">Volver a lotes</button><h1>${esc(ds[0]!.lote)}</h1><p class="sub">${ds[0]!.fecha}</p>
     ${ds[0]!.observ ? `<div class="aviso">${esc(ds[0]!.observ)}</div>` : ''}
-    ${ds.map((d) => `<div class="card"><b>${esc(d.cat)}</b> <span class="sub">${d.comprados} compradas · ${d.kg ? kgs(d.kg) : 'sin kg'}</span>${par('Compra', plata(d.valor))}${par('Disponibles', String(d.saldo.disponibles))}${par('Con chapeta', String(d.conChapeta))}${par('Sin chapeta', String(d.saldo.sinChapeta))}${par('Valor sin chapeta', plata(d.saldo.valorSinChapeta))}${par('Valor disponible', plata(d.saldo.valor))}</div>`).join('')}
+    ${ds.map((d) => {
+      const enCh = Math.round(m.animales.filter((a) => a.detId === d.id).reduce((n, a) => n + a.pesoIngreso, 0) * 100) / 100;
+      const bloqSal = [...m.datos.ventaDet, ...m.datos.bajas].some((x) => !x.deleted_at && !x.animal_id && x.detalle_categoria_id === d.id);
+      return `<div class="card"><b>${esc(d.cat)}</b> <span class="sub">${d.comprados} compradas · ${d.kg ? kgs(d.kg) : 'sin kg'}</span>${par('Compra', plata(d.valor))}${par('Precio por kg', d.kg && d.valor ? plata(d.valor / d.kg) : '—')}${par('Disponibles', String(d.saldo.disponibles))}${par('Con chapeta', String(d.conChapeta))}${par('Sin chapeta', String(d.saldo.sinChapeta))}${par('Valor sin chapeta', plata(d.saldo.valorSinChapeta))}${par('Valor disponible', plata(d.saldo.valor))}</div>
+      ${d.kg && !bloqSal ? `<div class="bien">Compra: <b>${kgs(d.kg)}</b> · en chapetas: <b>${kgs(enCh)}</b> · diferencia: <b>${kgs(Math.round((d.kg - enCh) * 100) / 100)}</b></div>` : ''}`;
+    }).join('')}
     <h2>Con chapeta (${as.length})</h2>${as.map((a) => fila(a)).join('') || '<p class="sub">Ninguna.</p>'}
+    ${est.n ? `<h2>Estadísticas de ventas (${est.n} líneas)</h2><div class="dos">${dato('Peso al comprar (prom.)', kgo(est.entrada))}${dato('Peso al vender (prom.)', kgo(est.salida))}</div><div class="dos" style="margin-top:8px">${dato('Kg ganados (prom.)', kgo(est.ganados))}${dato('Ganancia diaria', est.gdp == null ? '—' : dec2(est.gdp) + ' kg')}</div>${est.conPlata ? `<div class="card" style="margin-top:8px">${par('Venta', plata(est.venta))}${par('Costo', plata(est.costo))}${par(est.utilidad < 0 ? 'Pérdida' : 'Utilidad', plata(est.utilidad))}</div>` : ''}` : ''}
+    ${ventasLote.length || bajasLote.length ? `<h2>Salidas registradas</h2>${ventasLote.map((x) => { const v = m.datos.ventas.find((y) => y.id === x.venta_id)!, a = x.animal_id ? m.porId.get(x.animal_id) : null; return `<button class="fila" data-vt="${esc(v.id)}"><span class="arete">${esc(a ? a.numero : x.cantidad_cabezas + ' cab')}</span><span>${esc(v.nombre_venta)}<br><span class="sub">${esc(v.fecha_venta)} · costo ${plata(aCent(x.costo_base_descontado))}</span></span><b class="n">${kgs(Number(x.peso_salida_total))}</b></button>`; }).join('')}${bajasLote.map((b) => { const a = b.animal_id ? m.porId.get(b.animal_id) : null; return `<div class="fila"><span class="arete">${esc(a ? a.numero : b.cantidad_cabezas + ' cab')}</span><span>Baja: ${esc(b.motivo)}<br><span class="sub">${esc(b.fecha)} · costo ${plata(aCent(b.costo_base_descontado))}</span></span></div>`; }).join('')}` : ''}
     <h2>Fotos del lote</h2><div id="galeria" class="galeria"></div>${puede() ? `<label class="boton pri">${I.foto}&nbsp;Foto del lote<input type="file" accept="image/*" capture="environment" data-foto="lote:${esc(V.id)}" hidden></label>` : ''}<div class="err" id="errfoto" role="alert"></div>`;
+    document.querySelectorAll<HTMLElement>('[data-vt]').forEach((b) => (b.onclick = () => ir('venta', { id: b.dataset.vt })));
     await galeria({ compra_lote_id: V.id! });
     await accionesLote(V.id!);
   },
@@ -187,6 +206,8 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
   async gastos() { await gastos(); },
   async registros() { await registros(); },
   async config() { await config(); },
+  async movimientos() { await movimientos(); },
+  async colores() { await colores(); },
 
   async mas() {
     const p = await pendientes(), ult = await meta.get<string>('ultima_sync');
@@ -199,7 +220,8 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
     <div class="dos"><button class="sec" data-ir="traslados" style="margin-top:0">Traslados</button><button class="sec" data-ir="bajas" style="margin-top:0">Bajas</button></div>
     <div class="dos" style="margin-top:8px"><button class="sec" data-ir="gastos" style="margin-top:0">Gastos</button><button class="sec" data-ir="registros" style="margin-top:0">Registros</button></div>
     <button class="sec" data-ir="ventas">Historial de ventas</button>
-    <button class="sec" data-ir="config">Fincas y categorías</button>
+    <button class="sec" data-ir="movimientos">Movimientos de inventario</button>
+    <div class="dos" style="margin-top:8px"><button class="sec" data-ir="config" style="margin-top:0">Fincas y categorías</button><button class="sec" data-ir="colores" style="margin-top:0">Colores</button></div>
     <div class="card" style="margin-top:12px"><b>Respaldo</b><p class="sub">Guarda en un archivo todo lo que hay en este celular.</p><button class="sec" data-respaldo>Descargar respaldo</button></div>
     <button class="sec" data-salir>Cerrar sesión</button>`;
   },
