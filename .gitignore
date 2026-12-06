@@ -1,3 +1,7 @@
 node_modules/
 
 carga/
+
+# Archivos temporales que crea el CLI de Supabase al enlazar el proyecto.
+supabase/.temp/
+supabase/.branches/

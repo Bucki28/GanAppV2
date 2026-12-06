@@ -25,6 +25,27 @@ Ve inventario, cuentas y fotos; no puede escribir ni subir nada.
 2. En la pestaña **Actions** habilite los flujos y ejecute **Mantener Supabase activo** una vez con *Run workflow*: debe quedar verde.
 3. Corre solo cada lunes. GitHub apaga los flujos programados tras 60 días sin movimiento en el repositorio; si pasa, vuelva a activarlo en Actions.
 
+## Leer planillas por foto (IA)
+En *Comprar → Paso 2* se puede tomar o subir una foto de la planilla. La imagen se comprime en el celular y se envía a la función `leer-planilla`, que transcribe chapetas, colores, pesos, dudas y totales; usted revisa y compara antes de agregar los animales. **Requiere señal** (no funciona sin conexión).
+
+Despliegue una sola vez y configure el proveedor de visión como secreto:
+
+```bash
+supabase functions deploy leer-planilla
+
+# Elija uno de los dos proveedores:
+supabase secrets set GEMINI_API_KEY=...
+# o
+supabase secrets set ANTHROPIC_API_KEY=...
+
+# Opcionales (estos son los valores por defecto):
+supabase secrets set VISION_PROVIDER=gemini
+supabase secrets set GEMINI_MODEL=gemini-2.5-flash
+supabase secrets set ANTHROPIC_MODEL=claude-sonnet-4-20250514
+```
+
+No use `--no-verify-jwt`: la función valida la sesión del usuario antes de llamar a la IA. La llave del proveedor nunca va en la app: solo como secreto de Supabase. Si la lectura falla, revise **Dashboard → Edge Functions → leer-planilla → Logs** (errores típicos: llave inválida, cuota agotada o imagen borrosa).
+
 ## Notas
 - La llave `sb_publishable_...` es pública por diseño y ya está en `src/supabase.ts`. Nunca ponga una llave secreta en la app.
 - Espacio: con ~350 KB por foto, el 1 GB del plan gratuito alcanza para unas 2.800 fotos. Como no se borra nada, vigile el uso en Storage.
