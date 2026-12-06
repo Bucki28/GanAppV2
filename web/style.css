@@ -6,7 +6,7 @@ body{background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system
 .wrap{max-width:760px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 120px max(16px,env(safe-area-inset-left,0px))}
 h1{font-size:1.45rem;margin:8px 0 10px;overflow-wrap:anywhere}h2{font-size:1.05rem;margin:22px 0 8px}h3{font-size:.95rem;margin:16px 0 6px;color:var(--sub)}p{margin:6px 0}.sub{color:var(--sub);font-size:.86rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--sh);margin-bottom:8px;overflow-wrap:anywhere}
-.hero{background:var(--hero);color:var(--herofg);border-radius:18px;padding:18px}.hero .sub{color:inherit;opacity:.8}.hero .num{font-size:2.6rem;font-weight:800;line-height:1.1}
+.hero{background:var(--hero);color:var(--herofg);border-radius:18px;padding:18px}.hero .sub{color:inherit;opacity:.8}.hero .num{font-size:2.6rem;font-weight:800;line-height:1.1;overflow-wrap:anywhere}
 .cats{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.cats span{background:rgba(255,255,255,.14);border-radius:99px;padding:4px 12px;font-size:.88rem}
 .dos{display:grid;gap:8px;grid-template-columns:1fr 1fr}.dos>*{min-width:0}.big{font-size:1.3rem;font-weight:700}
 .muestra-color{display:inline-block;width:15px;height:15px;border-radius:4px;border:1px solid rgba(128,128,128,.65);vertical-align:-2px;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
@@ -46,3 +46,9 @@ nav button{flex:1;max-width:120px;border:0;background:none;display:flex;flex-dir
 .mini{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--card);padding:0;min-height:0;display:flex;align-items:center;justify-content:center;text-align:center}.mini img{width:100%;height:100%;object-fit:cover}
 .mini small{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);color:#fff;padding:2px;font-size:.7rem}
 .visor{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:9;display:flex;align-items:center;justify-content:center}.visor img{max-width:100%;max-height:100%}
+.tabla-caja{overflow-x:auto;padding:6px 12px}
+.tabla{width:100%;border-collapse:collapse;font-size:.88rem}
+.tabla th,.tabla td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.tabla th:first-child,.tabla td:first-child{text-align:left}
+.tabla tr:last-child th,.tabla tr:last-child td{border-bottom:0}
+.tabla .pos{color:var(--acc);font-weight:700}.tabla .neg{color:var(--bad);font-weight:700}

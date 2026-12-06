@@ -16,6 +16,7 @@ import { gastos, registros, cambios } from './registros.ts';
 import { config, colores, usuarios } from './config.ts';
 import { movimientos, calcularEstadisticas, kgo, dec2 } from './movimientos.ts';
 import { manejo, htmlLoteManejoAnimal, activarLoteManejoAnimal } from './manejo.ts';
+import { informe as informePantalla } from './informe.ts';
 
 // ---------- utilidades ----------
 const ico = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -113,7 +114,7 @@ async function refrescar() { await cargar(); if (!document.activeElement || !(do
 async function pintar() {
   if (!S || !M) return;
   const marca = ({ animal: 'buscar', lote: 'lotes', manejo: 'lotes', ventas: 'vender', venta: 'vender', compra: 'comprar',
-    movimientos: 'inicio', bajas: 'mas', traslados: 'mas', gastos: 'mas', registros: 'mas', config: 'mas', colores: 'mas', cambios: 'mas', usuarios: 'mas' } as Record<string, string>)[V.p] ?? V.p;
+    movimientos: 'inicio', bajas: 'mas', traslados: 'mas', gastos: 'mas', registros: 'mas', config: 'mas', colores: 'mas', cambios: 'mas', usuarios: 'mas', informe: 'mas' } as Record<string, string>)[V.p] ?? V.p;
   const items: [string, string][] = [['inicio', 'Inicio'], ['buscar', 'Buscar'], ['lotes', 'Lotes'], ...(finanzas() ? [['vender', 'Vender'], ['comprar', 'Comprar']] as [string, string][] : []), ['mas', 'Más']];
   $('nav').innerHTML = items.map(([p, t]) =>
     `<button data-ir="${p}" class="${marca === p ? 'on' : ''}">${(I as any)[p] ?? ico('<circle cx="12" cy="12" r="4"/>')}<span>${t}</span></button>`).join('');
@@ -281,12 +282,14 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
   async manejo() { await manejo(V.id); },
   async cambios() { await cambios(); },
   async usuarios() { await usuarios(cambiarOrg); },
+  async informe() { await informePantalla(); },
 
   async mas() {
     const p = await pendientes(), ult = await meta.get<string>('ultima_sync');
     const sesion = (await supabase.auth.getSession().catch(() => ({ data: { session: null } }))).data.session;
     const tema = temaActual();
     $('#vista').innerHTML = `<h1>Más</h1>
+    <div class="card"><b>Informe y métricas</b><p class="sub">Inventario, ventas, gastos, producción y alertas de los últimos 30 días.</p><button class="pri" data-ir="informe" style="margin-top:8px">Ver informe</button></div>
     <h2>Operaciones</h2>
     <div class="dos"><button class="sec" data-ir="traslados" style="margin-top:0">Traslados</button><button class="sec" data-ir="bajas" style="margin-top:0">Bajas</button></div>
     <div class="dos" style="margin-top:8px"><button class="sec" data-ir="gastos" style="margin-top:0">Gastos</button><button class="sec" data-ir="registros" style="margin-top:0">Registros</button></div>
