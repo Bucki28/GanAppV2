@@ -153,9 +153,9 @@ export async function informe() {
 
   const rango = dias === 365 ? 'último año' : `últimos ${dias} días`;
 
-  $('#vista').innerHTML = `<button class="sec" data-ir="mas" style="margin-top:0">Volver a Más</button>
-  <h1>Informe</h1>
-  <p class="sub">${esc(S.orgNombre)} · ${rango} · desde ${esc(desde)}</p>
+  $('#vista').innerHTML = `<button class="enlace" data-ir="mas">← Volver a Más</button>
+  <div class="paso-cab"><div><p class="kicker">Métricas</p><h1>Informe</h1></div><span class="pastilla">${rango}</span></div>
+  <p class="sub">${esc(S.orgNombre)} · desde ${esc(desde)}</p>
   ${chips('data-per', PERIODOS, String(dias), (x) => (x === '365' ? 'Año' : x + ' días'))}
 
   <h2>Inventario</h2>

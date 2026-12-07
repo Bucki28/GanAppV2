@@ -60,12 +60,12 @@ export async function compra() {
 
 function paso1() {
   const f = fincasActivas(); if (!K.finca && f[0]) K.finca = f[0].id;
-  $('#vista').innerHTML = `<h1>Comprar</h1><p class="sub">Paso 1 de 2: el viaje y las categorías</p>
-  ${campo('cn', 'Nombre del lote', K.nombre, 'placeholder="Ej.: Lucho 20jun26"')}${campo('cp', 'Procedencia (opcional)', K.procedencia)}
+  $('#vista').innerHTML = `<div class="paso-cab"><div><p class="kicker">Paso 1 de 2 · El viaje</p><h1>Comprar</h1></div><span class="pastilla">${esc(C.S!.rol)}</span></div>
+  <div class="card">${campo('cn', 'Nombre del lote', K.nombre, 'placeholder="Ej.: Lucho 20jun26"')}${campo('cp', 'Procedencia (opcional)', K.procedencia)}
   <div class="dos"><div><label for="cf">Fecha</label><input id="cf" type="date" value="${esc(K.fecha)}"></div><div>${plataCampo('cl', 'Flete total', K.flete)}</div></div>
   ${f.length > 1 ? `<label for="cfi">Finca que recibe</label><select id="cfi">${f.map((x) => `<option value="${esc(x.id)}" ${K.finca === x.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}
-  ${campo('cd', 'Guía de movilización (opcional)', K.doc)}
-  <h2>Categorías del viaje</h2>
+  ${campo('cd', 'Guía de movilización (opcional)', K.doc)}</div>
+  <div class="seccion-cab"><h2>Categorías del viaje</h2><span class="sub">${K.lineas.length} categoría${K.lineas.length === 1 ? '' : 's'}</span></div>
   ${K.lineas.map((l, i) => {
     const sumar = l.modo === 'sumar', rows = K.chap[i] ?? [];
     return `<div class="card" data-li="${i}"><label>Categoría</label>${chips('data-lc', cats(), l.cat)}
@@ -175,18 +175,23 @@ function paso2() {
   const sumaPesos = redondo(rows.reduce((n, x) => n + num(x.peso), 0));
   const dif = redondo(l.kg - sumaPesos);
   const tbl = K.tabla?.i === i ? K.tabla : null;
+  const dudasTbl = tbl?.filas ? tbl.filas.filter((f) => f.dudas && !f.ok).length : 0;
 
-  $('#vista').innerHTML = `<h1>Chapetas de la compra</h1><p class="sub">Paso 2 de 2: ${sumar ? 'agregue cada animal para sumar cabezas y kg.' : 'es opcional. Lo que no registre queda en bloque.'}</p>
+  $('#vista').innerHTML = `<div class="paso-cab"><div><p class="kicker">Paso 2 de 2 · Cargar animales</p><h1>Chapetas de la compra</h1></div><span class="pastilla">${esc(C.S!.rol)}</span></div>
+  <p class="sub">${sumar ? 'Agregue cada animal para sumar cabezas y kg.' : 'Es opcional: lo que no registre queda en bloque.'}</p>
   <div class="chips">${r.map((x, j) => `<button data-t="${j}" class="${j === i ? 'on' : ''}">${esc(x.categoria)} · ${K.lineas[j]?.modo === 'sumar' ? `${conCh[j]} cab` : `${conCh[j]}/${x.cabezas}`}</button>`).join('')}</div>
-  <div class="card"><b>${esc(l.categoria)}</b> <span class="sub">${sumar ? `${rows.length} cabezas · ${kgs(sumaPesos)}` : `${l.cabezas} cabezas · ${kgs(l.kg)} · ${plata(l.valorTotal)}`}</span>${sumar ? '' : `<p class="sub">Con chapeta: ${rows.length} · sin chapeta: ${l.cabezas - rows.length}</p>`}</div>
+  <div class="card resumen-compra"><div class="fila-res"><b>${esc(l.categoria)}</b><span class="mono">${sumar ? `${rows.length} cab · ${kgs(sumaPesos)}` : `${l.cabezas} cab · ${kgs(l.kg)}`}</span></div><p class="sub">${sumar ? 'Las cabezas y kg se calculan con los pesos de abajo.' : `Valor de la compra: ${plata(l.valorTotal)} · con chapeta: ${rows.length} · sin chapeta: ${l.cabezas - rows.length}`}</p></div>
   <div class="card"><label for="xn">Chapeta</label><input id="xn" autocomplete="off" autocapitalize="off" placeholder="12-4">
   <label>Color</label>${chips('data-xc', colores(), K.color)}
   <label for="xp">Peso (kg)</label><input id="xp" inputmode="decimal" autocomplete="off"><div class="err" role="alert"></div><button class="pri" id="xa">Agregar y seguir con otro</button></div>
-  ${tbl?.filas ? `<div class="card" id="trev"><b>Revise antes de agregar (${tbl.filas.length})</b>
+  <div class="seccion-cab"><h2>Cargar planilla</h2><span class="sub">Foto con IA, texto o CSV</span></div>
+  ${tbl?.filas ? `<div class="card" id="trev"><div class="fila-res"><b>Revise antes de agregar (${tbl.filas.length})</b><span class="mono">${tbl.totalKg != null ? `Hoja: ${kgs(tbl.totalKg)}` : `Tabla: ${kgs(kgFilas(tbl.filas))}`}</span></div>
+    <div class="barra-hoja"><span class="${dudasTbl ? 'aviso-mini' : 'ok-mini'}">${dudasTbl ? `${dudasTbl} duda${dudasTbl === 1 ? '' : 's'} por revisar` : 'Sin dudas pendientes'}</span><span class="mono">${kgs(kgFilas(tbl.filas))} en la tabla</span></div>
     ${tbl.foto ? `<img class="foto" id="tfotoimg" src="${esc(tbl.foto)}" alt="Foto de la planilla: toque para ampliar">` : ''}
     ${tbl.proveedor ? `<p class="sub">Leído con ${esc(tbl.proveedor)}. Compare la foto con la tabla.</p>` : ''}
     ${tbl.notas ? `<p class="sub">Nota de la IA: ${esc(tbl.notas)}</p>` : ''}
     ${tbl.filas.some((f) => !f.color.trim()) ? `<label>Poner color a las filas sin color</label>${chips('data-tc', colores(), '')}` : ''}
+    <div class="rev-cab" aria-hidden="true"><span>Chapeta</span><span>Color</span><span>Peso</span><span></span></div>
     <div id="tr">${tbl.filas.map((f, j) => `<div class="rev" data-j="${j}"><input aria-label="Chapeta fila ${j + 1}" data-tf="n" data-j="${j}" value="${esc(f.n)}" placeholder="Chapeta"><input aria-label="Color fila ${j + 1}" data-tf="color" data-j="${j}" value="${esc(f.color)}" placeholder="Color"><input aria-label="Peso fila ${j + 1}" data-tf="peso" data-j="${j}" value="${esc(f.peso)}" placeholder="Peso" inputmode="decimal"><button class="x" data-tq="${j}" aria-label="Quitar fila">×</button>${f.dudas && !f.ok ? `<button class="sec revisar" data-tok="${j}">Ya revisé esta fila: está bien</button>` : ''}<small></small></div>`).join('')}</div>
     <div id="ts"></div><div id="tcmp"></div>
     ${tbl.foto ? `<label class="check"><input type="checkbox" id="tcmpck" ${tbl.comparada ? 'checked' : ''}>Comparé la tabla con la foto</label>` : ''}

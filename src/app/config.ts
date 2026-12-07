@@ -25,10 +25,10 @@ export async function config() {
     M.datos.detalles.some((x) => !x.deleted_at && x.categoria === cod)
     || M.datos.animales.some((x) => !x.deleted_at && x.categoria === cod);
 
-  $('#vista').innerHTML = `<button class="sec" data-ir="mas" style="margin-top:0">Volver a Más</button>
-  <h1>Fincas y categorías</h1>
+  $('#vista').innerHTML = `<button class="enlace" data-ir="mas">← Volver a Más</button>
+  <div class="paso-cab"><div><p class="kicker">Configuración</p><h1>Fincas y categorías</h1></div><span class="pastilla">${fincas.length} finca${fincas.length === 1 ? '' : 's'}</span></div>
   ${finanzas() ? '' : '<div class="aviso">Solo el propietario y el administrador pueden modificar fincas o categorías.</div>'}
-  <h2>Fincas (${fincas.length})</h2>
+  <div class="seccion-cab"><h2>Fincas</h2><span class="sub">${fincas.length} activa${fincas.length === 1 ? '' : 's'}</span></div>
   ${fincas.map((f) => {
     const ch = disp.filter((a) => a.fincaId === f.id).length;
     const sc = Math.max(0, M.sinChapetaPorFinca.get(f.id) ?? 0);
@@ -49,7 +49,7 @@ export async function config() {
     <div class="dos"><div>${campo('nfm', 'Municipio (opcional)')}</div><div>${campo('nfd', 'Departamento (opcional)')}</div></div>
     <div class="err" role="alert"></div><button class="pri" id="nf-ok">Agregar finca</button></div>` : ''}
 
-  <h2>Categorías (${cats.length})</h2>
+  <div class="seccion-cab"><h2>Categorías</h2><span class="sub">${cats.length} activa${cats.length === 1 ? '' : 's'}</span></div>
   ${cats.map((c) => {
     if (E.catId === c.id && finanzas()) {
       return `<div class="card"><b>Editar ${esc(c.codigo)}</b>
@@ -133,10 +133,10 @@ export async function colores() {
   const todos = [...new Set([...rap, ...coloresSugeridos(M), ...cuenta.keys()])].sort((a, b) => a.localeCompare(b, 'es'));
   const presentes = [...cuenta.keys()].sort((a, b) => a.localeCompare(b, 'es'));
 
-  $('#vista').innerHTML = `<button class="sec" data-ir="mas" style="margin-top:0">Volver a Más</button>
-  <h1>Colores</h1><p class="sub">Marque los que quiere ver como botones rápidos. Los demás quedan en "Otros".</p>
+  $('#vista').innerHTML = `<button class="enlace" data-ir="mas">← Volver a Más</button>
+  <div class="paso-cab"><div><p class="kicker">Catálogo</p><h1>Colores</h1></div><span class="pastilla">${todos.length} colores</span></div><p class="sub">Marque los que quiere ver como botones rápidos. Los demás quedan en "Otros".</p>
   <div class="chips">${todos.map((c) => `<button type="button" data-qcol="${esc(c)}" class="${rap.includes(c) ? 'on' : ''}">${colorMuestra(c)} ${esc(c)} (${cuenta.get(c) ?? 0})</button>`).join('')}</div>
-  ${escribe() && presentes.length ? `<h2>Unificar o corregir un color</h2>
+  ${escribe() && presentes.length ? `<div class="seccion-cab"><h2>Unificar o corregir</h2><span class="sub">${presentes.length} en uso</span></div>
   <div class="card"><label for="cde">Cambiar este color</label><select id="cde">${presentes.map((c) => `<option value="${esc(c)}">${esc(c)} (${cuenta.get(c)})</option>`).join('')}</select>
     ${campo('ca', 'Por este', '', 'list="ls-col" placeholder="Ej. Blanco"')}<datalist id="ls-col">${todos.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
     <div class="err" role="alert"></div><button class="pri" id="cc-ok">Cambiar color</button></div>` : ''}`;
@@ -178,10 +178,10 @@ export async function usuarios(cambiarOrg: (orgId: string, orgNombre: string, ro
     }
   } catch { errMsg = 'Sin señal: conéctese a internet para ver o editar usuarios y ganaderías.'; }
 
-  $('#vista').innerHTML = `<button class="sec" data-ir="mas" style="margin-top:0">Volver a Más</button>
-  <h1>Usuarios y ganaderías</h1>
+  $('#vista').innerHTML = `<button class="enlace" data-ir="mas">← Volver a Más</button>
+  <div class="paso-cab"><div><p class="kicker">Administración</p><h1>Usuarios y ganaderías</h1></div><span class="pastilla">${esc(S.rol)}</span></div>
   <div class="card"><b>Ganadería actual</b><p class="sub">${esc(S.orgNombre)} · su rol es <b>${esc(S.rol)}</b></p></div>
-  ${orgs.length > 1 ? `<h2>Cambiar de ganadería</h2>${orgs.map((o) => `<button class="fila ${o.organizacion_id === S.orgId ? 'on' : ''}" data-sw="${esc(o.organizacion_id)}" data-swn="${esc(o.organizaciones?.nombre ?? '')}" data-swr="${esc(o.rol)}"><span><b>${esc(o.organizaciones?.nombre ?? o.organizacion_id)}</b><br><span class="sub">Rol: ${esc(o.rol)}</span></span><b class="n">${o.organizacion_id === S.orgId ? 'Actual' : 'Entrar'}</b></button>`).join('')}` : ''}
+  ${orgs.length > 1 ? `<div class="seccion-cab"><h2>Cambiar de ganadería</h2><span class="sub">${orgs.length} disponibles</span></div>${orgs.map((o) => `<button class="fila ${o.organizacion_id === S.orgId ? 'on' : ''}" data-sw="${esc(o.organizacion_id)}" data-swn="${esc(o.organizaciones?.nombre ?? '')}" data-swr="${esc(o.rol)}"><span><b>${esc(o.organizaciones?.nombre ?? o.organizacion_id)}</b><br><span class="sub">Rol: ${esc(o.rol)}</span></span><b class="n">${o.organizacion_id === S.orgId ? 'Actual' : 'Entrar'}</b></button>`).join('')}` : ''}
   <h2>Crear otra ganadería</h2>
   <div class="card"><p class="sub">Cada ganadería tiene sus propias fincas, animales y usuarios totalmente aislados.</p>
     ${campo('oname', 'Nombre de la ganadería', '', 'placeholder="Ej. Hacienda El Sol"')}

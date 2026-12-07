@@ -6,6 +6,8 @@ import { $, esc, kgs, num, exigir, protegido, campo, dato, chips } from './util.
 import { disponibles, type AnimalV } from './modelo.ts';
 import { imagenColor } from './colores_ui.ts';
 
+const LUPA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
+
 const activos = () => (C.M?.datos.lotesManejo ?? []).filter((l) => !l.deleted_at);
 const itemsActivos = () => (C.M?.datos.loteManejoItems ?? []).filter((i) => !i.deleted_at);
 export const grupoDeAnimal = (animalId: string) => {
@@ -47,14 +49,14 @@ export async function manejo(id?: string) {
 
   if (!id) {
     confBorrar = '';
-    $('#vista').innerHTML = `<button class="sec" data-ir="lotes" style="margin-top:0">Ver lotes de compra</button>
-    <h1>Lotes de manejo</h1><p class="sub">Grupos de trabajo (por ejemplo Cabeza, Medio, Cola). No cambian el inventario ni los costos.</p>
+    $('#vista').innerHTML = `<button class="enlace" data-ir="lotes">← Ver lotes de compra</button>
+    <div class="paso-cab"><div><p class="kicker">Manejo</p><h1>Lotes de manejo</h1></div><span class="pastilla">${grupos.length} grupo${grupos.length === 1 ? '' : 's'}</span></div><p class="sub">Grupos de trabajo (por ejemplo Cabeza, Medio, Cola). No cambian el inventario ni los costos.</p>
     ${grupos.map((g) => {
       const ch = items.filter((i) => i.lote_manejo_id === g.id && i.animal_id && disp.some((a) => a.id === i.animal_id)).length;
       const sc = items.filter((i) => i.lote_manejo_id === g.id && !i.animal_id).reduce((n, i) => n + Number(i.cantidad_cabezas), 0);
       return `<button class="fila" data-mg="${esc(g.id)}"><span><b>${esc(g.nombre)}</b><br><span class="sub">${ch || sc ? `${ch} con chapeta · ${sc} sin chapeta` : 'vacío'}</span></span><b class="n">${ch + sc}</b></button>`;
     }).join('') || '<p class="sub">Todavía no hay grupos creados.</p>'}
-    ${escribe() ? `<h2>Crear lote de manejo</h2>${campo('ln', 'Nombre', '', 'placeholder="Ej. Cabeza"')}
+    ${escribe() ? `<div class="seccion-cab"><h2>Crear lote de manejo</h2></div>${campo('ln', 'Nombre', '', 'placeholder="Ej. Cabeza"')}
     <div class="chips" style="margin-top:8px">${['Cabeza', 'Medio', 'Cola'].map((n) => `<button type="button" data-sn="${n}">${n}</button>`).join('')}</div>
     <div class="err" role="alert"></div><button class="pri" id="cr">Crear lote</button>` : ''}`;
     document.querySelectorAll<HTMLElement>('[data-mg]').forEach((b) => (b.onclick = () => C.ir('manejo', { id: b.dataset.mg })));
@@ -80,11 +82,11 @@ export async function manejo(id?: string) {
   const opciones = M.detalles.filter((d) => d.saldo.sinChapeta - anotadasSin(d.id) > 0);
   const busq = Q.trim() ? D.buscarAnimales(disp.filter((a) => !anIds.has(a.id)).map((a) => ({ ...a, estado: 'Disponible' })), { numero: Q }).slice(0, 8) as unknown as AnimalV[] : [];
 
-  $('#vista').innerHTML = `<button class="sec" data-ir="manejo" style="margin-top:0">Todos los lotes de manejo</button>
-  <h1>${esc(g.nombre)}</h1>
+  $('#vista').innerHTML = `<button class="enlace" data-ir="manejo">← Todos los lotes de manejo</button>
+  <div class="paso-cab"><div><p class="kicker">Lote de manejo</p><h1>${esc(g.nombre)}</h1></div><span class="pastilla">${ans.length + totalSin} cabezas</span></div>
   <div class="dos">${dato('Cabezas', String(ans.length + totalSin))}${dato('Kg con chapeta', kgs(kgTotal))}</div>
   <div class="dos" style="margin-top:8px">${dato('Con chapeta', String(ans.length))}${dato('Sin chapeta', String(totalSin))}</div>
-  ${escribe() ? `<h2>Agregar con chapeta</h2>${campo('lq', 'Escriba la chapeta', Q, 'placeholder="Ej. 12-4"')}
+  ${escribe() ? `<div class="seccion-cab"><h2>Agregar con chapeta</h2></div><div class="campo-busqueda"><span class="campo-icono" aria-hidden="true">${LUPA}</span><input id="lq" type="search" autocomplete="off" autocapitalize="off" value="${esc(Q)}" placeholder="Escriba la chapeta (Ej. 12-4)"></div>
   <div id="lr">${busq.map((a) => `<button class="fila fila-animal" data-add="${esc(a.id)}" style="--ca:${imagenColor(a.color)}"><span class="arete">${esc(a.numero)}</span><span>${esc(a.color)} · ${esc(a.cat)}<br><span class="sub">${esc(a.lote)}</span></span><b class="n">+ Agregar</b></button>`).join('') || (Q.trim() ? '<p class="sub">No hay otra chapeta disponible así.</p>' : '')}</div>
   <h2>Agregar sin chapeta</h2>${opciones.length ? `<label for="sd">De qué compra</label><select id="sd">${opciones.map((d) => `<option value="${esc(d.id)}">${esc(d.lote)} · ${esc(d.cat)} (libres ${d.saldo.sinChapeta - anotadasSin(d.id)})</option>`).join('')}</select>${campo('sc', 'Cuántas cabezas', '', 'inputmode="numeric"')}<div class="err" role="alert"></div><button class="pri" id="sa">Agregar al lote</button>` : '<p class="sub">No quedan cabezas sin chapeta libres.</p>'}` : ''}
   <h2>En este lote</h2>

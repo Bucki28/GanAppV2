@@ -6,6 +6,8 @@ import { $, esc, plata, hoy, num, aPesos, exigir, protegido, chips, campo, par, 
 import { disponibles, fincasActivas, aCent, type AnimalV } from './modelo.ts';
 import { imagenColor } from './colores_ui.ts';
 
+const LUPA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
+
 export const MOTIVOS: readonly [string, string][] = [
   ['Muerte', 'Muerte'],
   ['Hurto', 'Hurto'],
@@ -66,11 +68,11 @@ export async function bajas() {
   const historial = M.datos.bajas.filter((b) => !b.deleted_at)
     .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id.localeCompare(a.id));
 
-  $('#vista').innerHTML = `<h1>Bajas</h1><p class="sub">Muerte, hurto, extravío, consumo u otro. Descuenta cabezas y costo como pérdida.</p>
-  ${escribe() ? `<div class="chips"><button data-bmod="chapeta" class="${B.modo === 'chapeta' ? 'on' : ''}">Por chapeta</button><button data-bmod="bloque" class="${B.modo === 'bloque' ? 'on' : ''}">En bloque (sin chapeta)</button></div>
+  $('#vista').innerHTML = `<div class="paso-cab"><div><p class="kicker">Pérdidas</p><h1>Bajas</h1></div><span class="pastilla">${historial.length} registro${historial.length === 1 ? '' : 's'}</span></div><p class="sub">Muerte, hurto, extravío, consumo u otro. Descuenta cabezas y costo como pérdida.</p>
+  ${escribe() ? `<div class="segmento dos-cols" role="tablist"><button type="button" role="tab" data-bmod="chapeta" aria-selected="${B.modo === 'chapeta'}" class="${B.modo === 'chapeta' ? 'on' : ''}">Por chapeta</button><button type="button" role="tab" data-bmod="bloque" aria-selected="${B.modo === 'bloque'}" class="${B.modo === 'bloque' ? 'on' : ''}">En bloque</button></div>
   ${B.modo === 'chapeta' ? `<div class="card">
     ${sel && sel.estado === 'Disponible' ? `<div class="fila fila-animal" style="--ca:${imagenColor(sel.color)}"><span class="arete">${esc(sel.numero)}</span><span><b>${esc(sel.color)} · ${esc(sel.cat)}</b><br><span class="sub">${esc(sel.lote)} · ${esc(M.fincaNombre(sel.fincaId))} · costo ${plata(sel.costo)}</span></span><button class="x" id="b-clr" aria-label="Cambiar">×</button></div>`
-      : `<label for="bq">Buscar chapeta disponible</label><input id="bq" autocomplete="off" autocapitalize="off" value="${esc(B.q)}" placeholder="Ej. 12-4"><div id="bres">${res.map((a) => `<button class="fila fila-animal" data-ba="${esc(a.id)}" style="--ca:${imagenColor(a.color)}"><span class="arete">${esc(a.numero)}</span><span>${esc(a.color)} · ${esc(a.cat)}<br><span class="sub">${esc(a.lote)} · ${esc(M.fincaNombre(a.fincaId))}</span></span><b class="n">Elegir</b></button>`).join('') || (B.q ? '<p class="sub">Sin coincidencias.</p>' : '')}</div>`}
+      : `<label for="bq">Buscar chapeta disponible</label><div class="campo-busqueda"><span class="campo-icono" aria-hidden="true">${LUPA}</span><input id="bq" type="search" autocomplete="off" autocapitalize="off" value="${esc(B.q)}" placeholder="Ej. 12-4"></div><div id="bres">${res.map((a) => `<button class="fila fila-animal" data-ba="${esc(a.id)}" style="--ca:${imagenColor(a.color)}"><span class="arete">${esc(a.numero)}</span><span>${esc(a.color)} · ${esc(a.cat)}<br><span class="sub">${esc(a.lote)} · ${esc(M.fincaNombre(a.fincaId))}</span></span><b class="n">Elegir</b></button>`).join('') || (B.q ? '<p class="sub">Sin coincidencias.</p>' : '')}</div>`}
     <label>Motivo</label>${chips('data-bmot', MOTIVOS.map(([k]) => k), B.motivo, rotuloMotivo)}
     <div class="dos"><div><label for="bf">Fecha</label><input id="bf" type="date" value="${esc(B.fecha)}"></div><div>${campo('bn', 'Nota (opcional)', B.nota)}</div></div>
     <div class="err" role="alert"></div><button class="pri" id="bgc">Registrar baja</button></div>`
@@ -81,7 +83,7 @@ export async function bajas() {
       <label>Motivo</label>${chips('data-bmot', MOTIVOS.map(([k]) => k), B.motivo, rotuloMotivo)}
       <div class="dos"><div><label for="bf">Fecha</label><input id="bf" type="date" value="${esc(B.fecha)}"></div><div>${campo('bn', 'Nota (opcional)', B.nota)}</div></div>
       <div id="bprev"></div><div class="err" role="alert"></div><button class="pri" id="bgb">Registrar baja en bloque</button>` : ''}</div>`}` : '<div class="aviso">Su rol es de solo consulta.</div>'}
-  <h2>Historial (${historial.length})</h2>
+  <div class="seccion-cab"><h2>Historial</h2><span class="sub">${historial.length} registro${historial.length === 1 ? '' : 's'}</span></div>
   ${historial.map((b) => {
     const a = b.animal_id ? M.porId.get(b.animal_id) : null;
     const d = M.detalles.find((x) => x.id === b.detalle_categoria_id);

@@ -99,7 +99,7 @@ export async function movimientos() {
     .sort((a, b) => b.f.localeCompare(a.f) || a.t.localeCompare(b.t) || a.titulo.localeCompare(b.titulo));
 
   let dia = '';
-  $('#vista').innerHTML = `<h1>Movimientos de inventario</h1>
+  $('#vista').innerHTML = `<div class="paso-cab"><div><p class="kicker">Inventario</p><h1>Movimientos</h1></div><span class="pastilla">${filtrados.length} registro${filtrados.length === 1 ? '' : 's'}</span></div>
   ${chips('data-mv', ['Todo', 'Entrada', 'Salida'], filtroMov, (x) => (x === 'Todo' ? 'Todos' : x + 's'))}
   <p class="sub">Toque un movimiento para ver de qué lote salió o entró cada animal.</p>
   ${filtrados.map((x) => {

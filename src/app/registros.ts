@@ -6,6 +6,8 @@ import { $, esc, plata, kgs, hoy, num, dineroEnVivo, centavosDe, aPesos, exigir,
 import { aCent, disponibles, fincasActivas, catsActivas, coloresSugeridos, type AnimalV } from './modelo.ts';
 import { imagenColor } from './colores_ui.ts';
 
+const LUPA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
+
 const TIPOS_GASTO = ['Sanidad', 'Sal', 'Pasto', 'Jornales', 'Flete', 'Comisión', 'Otro'];
 const TIPOS_REG = ['Sanidad', 'Parto', 'Leche', 'Potrero', 'Nota'] as const;
 
@@ -33,12 +35,12 @@ export async function gastos() {
   movs.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id.localeCompare(a.id));
   const ab = G.modo === 'abono';
 
-  $('#vista').innerHTML = `<h1>Gastos</h1>
+  $('#vista').innerHTML = `<div class="paso-cab"><div><p class="kicker">Cuentas</p><h1>Gastos</h1></div><span class="pastilla">${movs.length} movimiento${movs.length === 1 ? '' : 's'}</span></div>
   <div class="hero"><div class="sub">${G.filtro ? `Gastos · ${esc(G.filtro)}` : 'Saldo pendiente'}</div><div class="num" style="font-size:2.1rem">${plata(G.filtro ? res.total : saldoPend)}</div>
     <div class="sub">Gastos ${plata(totalG)} · abonado ${plata(totalA)}</div>
     <div class="cats">${[...res.porTipo].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([t, v]) => `<span>${esc(t)} ${plata(v)}</span>`).join('')}</div></div>
   <p class="sub">Los gastos se consultan aparte: no se restan a los animales ni a la utilidad de ventas.</p>
-  ${finanzas() ? `<div class="chips"><button data-gmod="gasto" class="${ab ? '' : 'on'}">Nuevo gasto</button><button data-gmod="abono" class="${ab ? 'on' : ''}">Nuevo abono</button></div>
+  ${finanzas() ? `<div class="segmento dos-cols" role="tablist"><button type="button" role="tab" data-gmod="gasto" aria-selected="${!ab}" class="${ab ? '' : 'on'}">Nuevo gasto</button><button type="button" role="tab" data-gmod="abono" aria-selected="${ab}" class="${ab ? 'on' : ''}">Nuevo abono</button></div>
   <div class="card">
     ${ab ? '' : `<label>Tipo</label>${chips('data-gt', TIPOS_GASTO, G.tipo)}${G.tipo === 'Otro' ? campo('got', '¿Qué tipo de gasto?', G.otro, 'placeholder="Ej. Cercas"') : ''}`}
     <div class="dos"><div><label for="gf">Fecha</label><input id="gf" type="date" value="${esc(G.fecha)}"></div><div>${plataCampo('gv', ab ? 'Valor abonado' : 'Valor', G.valor)}</div></div>
@@ -50,7 +52,7 @@ export async function gastos() {
     </details>`}
     <div class="err" role="alert"></div><button class="pri" id="gg">${ab ? 'Guardar abono' : 'Guardar gasto'}</button></div>` : ''}
   ${tiposPresentes.length > 1 ? `<h2>Filtrar gastos</h2>${chips('data-gf', ['', ...tiposPresentes], G.filtro, (x) => x || 'Todos')}` : ''}
-  <h2>Movimientos (${movs.length})</h2>
+  <div class="seccion-cab"><h2>Movimientos</h2><span class="sub">${movs.length} registro${movs.length === 1 ? '' : 's'}</span></div>
   ${movs.map((g) => {
     const esAb = g._t === 'Abono';
     const dets = [g.fecha, g.finca_id ? M.fincaNombre(g.finca_id) : '',
@@ -118,7 +120,7 @@ export async function registros(tipoInicial?: string) {
   const todos = M.datos.registros.filter((r) => !r.deleted_at).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id.localeCompare(a.id));
   const lista = R.filtro ? todos.filter((r) => r.tipo === R.filtro) : todos;
 
-  $('#vista').innerHTML = `<h1>Registros</h1><p class="sub">Libreta de sanidad, partos, leche, potreros y notas.</p>
+  $('#vista').innerHTML = `<div class="paso-cab"><div><p class="kicker">Libreta</p><h1>Registros</h1></div><span class="pastilla">${lista.length} anotaci${lista.length === 1 ? 'ón' : 'ones'}</span></div><p class="sub">Libreta de sanidad, partos, leche, potreros y notas.</p>
   ${escribe() ? `<div class="card">
     <label>Tipo</label>${chips('data-rt', [...TIPOS_REG], R.tipo)}
     <div class="dos"><div><label for="rf">Fecha</label><input id="rf" type="date" value="${esc(R.fecha)}"></div>
@@ -132,9 +134,9 @@ export async function registros(tipoInicial?: string) {
     ${!(R.tipo === 'Parto' && R.sumarInv) ? `${fincas.length > 1 ? `<label for="rfi">Finca (opcional)</label><select id="rfi"><option value="">Ninguna</option>${fincas.map((f) => `<option value="${esc(f.id)}" ${R.fincaId === f.id ? 'selected' : ''}>${esc(f.nombre)}</option>`).join('')}</select>` : ''}` : ''}
     <label>${R.tipo === 'Parto' ? 'Madre con chapeta (opcional)' : 'Animal relacionado (opcional)'}</label>
     ${selAn ? `<div class="fila fila-animal" style="--ca:${imagenColor(selAn.color)}"><span class="arete">${esc(selAn.numero)}</span><span>${esc(selAn.color)} · ${esc(selAn.cat)}</span><button class="x" id="r-clr" aria-label="Quitar">×</button></div>`
-      : `<input id="rq" autocomplete="off" autocapitalize="off" value="${esc(R.q)}" placeholder="Buscar chapeta…"><div id="rres">${resAn.map((a) => `<button type="button" class="fila fila-animal" data-ra="${esc(a.id)}" style="--ca:${imagenColor(a.color)}"><span class="arete">${esc(a.numero)}</span><span>${esc(a.color)} · ${esc(a.cat)}</span><b class="n">Elegir</b></button>`).join('')}</div>`}
+      : `<div class="campo-busqueda"><span class="campo-icono" aria-hidden="true">${LUPA}</span><input id="rq" type="search" autocomplete="off" autocapitalize="off" value="${esc(R.q)}" placeholder="Buscar chapeta…"></div><div id="rres">${resAn.map((a) => `<button type="button" class="fila fila-animal" data-ra="${esc(a.id)}" style="--ca:${imagenColor(a.color)}"><span class="arete">${esc(a.numero)}</span><span>${esc(a.color)} · ${esc(a.cat)}</span><b class="n">Elegir</b></button>`).join('')}</div>`}
     <div class="err" role="alert"></div><button class="pri" id="rg">Guardar registro</button></div>` : ''}
-  <h2>Anotaciones (${lista.length})</h2>${chips('data-rf', ['', ...TIPOS_REG], R.filtro, (x) => x || 'Todos')}
+  <div class="seccion-cab"><h2>Anotaciones</h2><span class="sub">${lista.length} registro${lista.length === 1 ? '' : 's'}</span></div>${chips('data-rf', ['', ...TIPOS_REG], R.filtro, (x) => x || 'Todos')}
   <div style="margin-top:8px">${lista.map((r) => {
     const a = r.animal_id ? M.porId.get(r.animal_id) : null;
     return `<div class="card"><div class="fila" style="border:0;padding:0;margin:0;box-shadow:none">
@@ -227,7 +229,6 @@ export async function registros(tipoInicial?: string) {
 export async function cambios() {
   const lista = C.M!.datos.auditoria.filter((x) => !x.deleted_at)
     .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id.localeCompare(a.id));
-  $('#vista').innerHTML = `<button class="sec" data-ir="mas" style="margin-top:0">Volver a Más</button>
-  <h1>Bitácora de cambios</h1><p class="sub">Correcciones de compras, diferencias aceptadas y unificación de colores.</p>
+  $('#vista').innerHTML = `<button class="enlace" data-ir="mas">← Volver a Más</button><div class="paso-cab"><div><p class="kicker">Auditoría</p><h1>Bitácora de cambios</h1></div><span class="pastilla">${lista.length} cambio${lista.length === 1 ? '' : 's'}</span></div><p class="sub">Correcciones de compras, diferencias aceptadas y unificación de colores.</p>
   ${lista.map((x) => `<div class="card"><b>${esc(x.que)}</b> <span class="sub">${esc(x.fecha)}</span><br>Antes: ${esc(x.antes)}<br>Después: ${esc(x.despues)}<br><span class="sub">Motivo: ${esc(x.motivo)}</span></div>`).join('') || '<p class="sub">Todavía no hay cambios registrados.</p>'}`;
 }
