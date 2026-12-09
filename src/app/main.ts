@@ -19,29 +19,36 @@ import { manejo, htmlLoteManejoAnimal, activarLoteManejoAnimal } from './manejo.
 import { informe as informePantalla } from './informe.ts';
 
 // ---------- utilidades ----------
-const ico = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const I = { inicio: ico('<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/>'), buscar: ico('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'),
-  lotes: ico('<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>'),
-  mas: ico('<path d="M5 7h14M5 12h14M5 17h14"/>'), vender: ico('<path d="M12 20V5"/><path d="M6 11l6-6 6 6"/>'), comprar: ico('<path d="M12 4v15"/><path d="M6 13l6 6 6-6"/>'), pesar: ico('<path d="M5 20h14l-2-11H7z"/><circle cx="12" cy="6" r="2.5"/>'),
-  nacer: ico('<path d="M12 21v-7"/><path d="M12 14c0-4 3-7 7-7 0 4-3 7-7 7z"/><path d="M12 16c0-4-3-7-7-7 0 4 3 7 7 7z"/>'),
-  foto: ico('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
-  gastos: ico('<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>'),
-  registros: ico('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'),
-  traslados: ico('<path d="M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4"/>'),
-  bajas: ico('<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>'),
-  ventas: ico('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'),
-  movimientos: ico('<path d="M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4"/>'),
-  colores: ico('<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2.2-.6-1.4.4-2.8 1.9-2.8H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3z"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="11" cy="7" r="1"/><circle cx="15.5" cy="7.5" r="1"/>'),
-  usuarios: ico('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5.5a3.5 3.5 0 0 1 0 6.5"/><path d="M18 20a6.5 6.5 0 0 0-2-4.7"/>'),
-  config: ico('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
-  informe: ico('<path d="M4 19V5"/><path d="M4 19h16"/><rect x="7" y="12" width="3" height="4" rx="1"/><rect x="12" y="8" width="3" height="8" rx="1"/><rect x="17" y="10" width="3" height="6" rx="1"/>'),
+// Iconos SVG inline (offline-first). Formas alineadas con los iconos del mockup Stitch.
+const ico = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = { inicio: ico('<path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.8V21h13V9.8"/>'),
+  buscar: ico('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-3.8-3.8"/>'),
+  lotes: ico('<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>'),
+  mas: ico('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+  vender: ico('<path d="M12 20V5"/><path d="m6 11 6-6 6 6"/>'),
+  comprar: ico('<path d="M12 4v15"/><path d="m6 13 6 6 6-6"/>'),
+  pesar: ico('<path d="M5 20h14l-2.1-10.5H7.1z"/><circle cx="12" cy="7" r="2.2"/>'),
+  nacer: ico('<path d="M12 21v-8"/><path d="M12 14C9 8 13 3 20 3c0 7-4 11-8 11z"/><path d="M12 16c-3-6-7-6-9-6 0 5 4 8 9 8"/>'),
+  reporte: ico('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 13h6M9 17h4"/>'),
+  foto: ico('<path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13.5" r="3.2"/>'),
+  gastos: ico('<rect x="3.5" y="6.5" width="17" height="11" rx="2"/><circle cx="12" cy="12" r="2.2"/><path d="M7 9.5h.01M17 14.5h.01"/>'),
+  registros: ico('<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>'),
+  traslados: ico('<path d="M7 7h11l-3-3M18 7l-3 3"/><path d="M17 17H6l3 3M6 17l3-3"/>'),
+  bajas: ico('<path d="M8 8h8v11a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2z"/><path d="M6 8h12"/><path d="M10 4h4"/>'),
+  ventas: ico('<path d="M4 19h16"/><path d="m6 15 4-4 3 3 5-7"/><path d="M14 7h4v4"/>'),
+  trending: ico('<path d="M4 19h16"/><path d="m6 15 4-4 3 3 5-7"/><path d="M14 7h4v4"/>'),
+  movimientos: ico('<path d="M7 16V5l-3 3M7 5l3 3"/><path d="M17 8v11l-3-3M17 19l3-3"/>'),
+  colores: ico('<path d="M12 3a9 9 0 1 0 0 18h1.2a2.8 2.8 0 0 0 0-5.6H12a2 2 0 1 1 0-4h1a3 3 0 0 0 3-3A5.4 5.4 0 0 0 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/>'),
+  usuarios: ico('<path d="M16 21v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1"/><circle cx="9.5" cy="8" r="3.2"/><path d="M22 21v-1a4 4 0 0 0-3-3.9"/><path d="M16 4.1a3.2 3.2 0 0 1 0 6.2"/>'),
+  config: ico('<path d="M12.5 2.8 14 5a7.8 7.8 0 0 1 1.8 1l2.3-.8 1.4 2.5-1.8 1.7c.1.6.1 1.2 0 1.8l1.8 1.7-1.4 2.5-2.3-.8c-.6.5-1.2.8-1.8 1l-1.5 2.2h-2.9L8.1 15.6a7.8 7.8 0 0 1-1.8-1L4 15.4l-1.4-2.5 1.8-1.7a6.7 6.7 0 0 1 0-1.8L2.6 7.7 4 5.2l2.3.8c.6-.5 1.2-.8 1.8-1l1.5-2.2z"/><circle cx="11" cy="10.3" r="2.8"/>'),
+  informe: ico('<path d="M4 20V6"/><path d="M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>'),
   chevron: ico('<path d="m9 18 6-6-6-6"/>'),
-  sol: ico('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
-  luna: ico('<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>'),
-  nube: ico('<path d="M7 18a4 4 0 0 1 0-8 6 6 0 0 1 11.5-1.5A4.5 4.5 0 0 1 18 18z"/><path d="M9 14l2 2 4-4"/>'),
-  nubeSube: ico('<path d="M7 18a4 4 0 0 1 0-8 6 6 0 0 1 11.5-1.5A4.5 4.5 0 0 1 18 18z"/><path d="M12 17v-5"/><path d="M9.5 14.5 12 12l2.5 2.5"/>'),
-  nubeOff: ico('<path d="M3 3l18 18"/><path d="M7 18a4 4 0 0 1 0-8 6 6 0 0 1 9.5-4.5"/><path d="M18 18H7"/>'),
-  alerta: ico('<path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>') };
+  sol: ico('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  luna: ico('<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.8 6.8 0 0 0 11 11z"/>'),
+  nube: ico('<path d="M7 18h10a4 4 0 0 0 0-8 5.8 5.8 0 0 0-11 .8A3.5 3.5 0 0 0 7 18z"/><path d="m9 14 2 2 4-4"/>'),
+  nubeSube: ico('<path d="M7 18h10a4 4 0 0 0 0-8 5.8 5.8 0 0 0-11 .8A3.5 3.5 0 0 0 7 18z"/><path d="M12 16v-6"/><path d="m9.5 12.5 2.5-2.5 2.5 2.5"/>'),
+  nubeOff: ico('<path d="m3 3 18 18"/><path d="M7 18h10a4 4 0 0 0 1.5-7.7A5.8 5.8 0 0 0 8 7.5"/><path d="M7 18a3.5 3.5 0 0 1-1-6.9"/>'),
+  alerta: ico('<path d="M10.3 4.3 2 18.5A2 2 0 0 0 3.7 21h16.6a2 2 0 0 0 1.7-2.5L13.7 4.3a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 16h.01"/>') };
 
 let toastT: number;
 function toast(m: string, deshacer?: () => void | Promise<void>) {
@@ -90,8 +97,8 @@ function iconoEvento(tipo: string) {
   const t = tipo.toLowerCase();
   if (t.includes('pes')) return I.pesar;
   if (t.includes('parto') || t.includes('nac')) return I.nacer;
-  if (t.includes('venta')) return I.vender;
-  if (t.includes('baja') || t.includes('muerte')) return I.bajas;
+  if (t.includes('venta')) return I.trending;
+  if (t.includes('baja') || t.includes('muerte')) return I.reporte;
   return I.registros;
 }
 
@@ -375,13 +382,13 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
       ${op('traslados', I.traslados, 'Traslados', 'Movimientos entre fincas o lotes')}
       ${op('gastos', I.gastos, 'Gastos y abonos', 'Insumos, nómina y saldos por pagar')}
       ${op('registros', I.registros, 'Registros', 'Historial completo de pesajes y eventos')}
-      ${op('ventas', I.ventas, 'Historial de ventas', 'Ventas registradas y su utilidad')}
+      ${op('ventas', I.trending, 'Historial de ventas', 'Ventas registradas y su utilidad')}
       ${op('movimientos', I.movimientos, 'Movimientos', 'Entradas y salidas del inventario')}
       ${op('manejo', I.lotes, 'Lotes de manejo', 'Cabeza, medio y cola')}
     </div></section>
     <section class="grupo-op"><h2>Catálogos y control</h2><div class="lista-op">
       ${op('colores', I.colores, 'Colores', 'Pelajes usados en planillas y búsqueda')}
-      ${op('cambios', I.movimientos, 'Bitácora de cambios', 'Auditoría de ediciones y anulaciones')}
+      ${op('cambios', I.reporte, 'Bitácora de cambios', 'Auditoría de ediciones y anulaciones')}
       ${op('informe', I.informe, 'Informe', 'Resumen de inventario, compras y ganancias')}
       ${op('config', I.config, 'Configuración', 'Fincas, categorías y parámetros')}
     </div></section>
