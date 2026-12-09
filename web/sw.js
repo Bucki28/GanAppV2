@@ -1,5 +1,5 @@
 // Guarda la aplicación para abrirla sin señal. Los datos viven en IndexedDB; las llamadas a Supabase nunca se guardan aquí.
-const VERSION = 'ganado-v6';
+const VERSION = 'ganado-v7';
 const BASICOS = ['./', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'silueta-toro.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(BASICOS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n !== VERSION).map((n) => caches.delete(n)))).then(() => self.clients.claim())); });

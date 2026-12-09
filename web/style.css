@@ -137,12 +137,32 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background-ima
 .campo-icono svg{width:20px;height:20px}
 .campo-comodin{position:absolute;right:6px;width:38px;min-width:38px;height:38px;min-height:38px;padding:0;border-radius:10px;font-family:var(--font-mono);font-weight:700;color:var(--acc);background:var(--soft);border-color:var(--soft2)}
 .busqueda-hint{color:var(--sub);font-size:.78rem;margin:7px 0 0}
+/* Filtros plegables (peso y finca) y ficha rápida al estilo Stitch */
+.filtros{margin:14px 0 4px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card2)}
+.filtros summary{padding:9px 0;font-size:.82rem;font-weight:600;color:var(--sub)}
+.filtros .flecha{display:flex;justify-content:flex-end;color:var(--sub);transition:transform .2s var(--ease)}
+.filtros[open] .flecha{transform:rotate(90deg)}
+.filtros .flecha svg{width:18px;height:18px}
+.filtros .dos{margin:2px 0 10px}
+.ficha-rapida{padding:16px;display:flex;flex-direction:column;gap:14px}
+.ficha-rapida .ficha-linea{font-size:1rem}
+.chapeta-mint{font-family:var(--font-mono);font-size:1.45rem;font-weight:700;letter-spacing:-.02em;color:var(--mint)}
+.mini-metricas{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mini-metricas>div{background:var(--card3);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.mini-metricas span{display:block;font-size:.72rem;margin-bottom:3px}
+.mini-metricas b{font-family:var(--font-display);font-size:1.05rem;display:block;overflow-wrap:anywhere}
+.ficha-rapida .pri{margin-top:0}
+.fila-busqueda{padding:12px}
+.fila-busqueda .busq-izq{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.fila-busqueda .busq-izq .sub{font-size:.75rem}
+.fila-busqueda b.n{font-family:var(--font-mono);font-weight:600}
 
 /* ===== Filas y animales ===== */
 .fila{display:flex;gap:11px;align-items:center;width:100%;text-align:left;margin-bottom:8px;box-shadow:none;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:11px 12px;color:var(--fg)}
 .fila>span{flex:1;min-width:0;overflow-wrap:anywhere}.fila b.n{white-space:nowrap;font-weight:700;color:var(--acc)}
 div.fila{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:11px 12px}
-.arete{display:inline-block;background:linear-gradient(180deg,#f8d54a,var(--tag));color:var(--tagfg);font-family:var(--font-mono);font-weight:700;letter-spacing:-.01em;border-radius:7px 7px 14px 14px;padding:5px 9px;min-width:54px;max-width:110px;text-align:center;overflow-wrap:anywhere;flex:none!important;box-shadow:0 1px 0 rgba(255,255,255,.4) inset}
+/* Chapeta como en Stitch: mint mono, sin etiqueta física ni fondo. */
+.arete{display:inline-block;color:var(--mint);font-family:var(--font-mono);font-weight:700;letter-spacing:-.02em;font-size:1.02rem;line-height:1.3;padding:2px 0;min-width:54px;max-width:110px;text-align:left;overflow-wrap:anywhere;flex:none!important}
 /* Tarjetas de animal: franja de color de 9 px al borde derecho, a toda la altura. */
 .fila.fila-animal,.card.fila-animal{padding-right:22px;background-image:linear-gradient(to right,rgba(128,128,128,.35) 0 1px,transparent 1px),var(--ca,linear-gradient(var(--line),var(--line)));background-size:9px 100%;background-position:right top;background-repeat:no-repeat}
 .aviso{background:var(--warnbg);border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);border-left:4px solid var(--warn);border-radius:12px;padding:11px 14px;margin:10px 0;font-size:.88rem}
@@ -160,7 +180,7 @@ details.animal summary .n{margin-left:auto}details.animal summary>span:nth-child
 .ficha{background:var(--card2);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:10px}
 .ficha-cab{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .ficha-chapeta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.ficha-chapeta .arete{font-size:1.15rem;padding:5px 12px}
+.ficha-chapeta .arete{font-size:1.5rem;padding:0}
 .ficha-datos{display:flex;flex-direction:column;gap:2px;min-width:0}
 .ficha-linea{font-weight:650;margin:6px 0 0}
 .ficha-peso{text-align:right;flex:none}
@@ -178,7 +198,7 @@ details.animal summary .n{margin-left:auto}details.animal summary>span:nth-child
 .actividad-item svg{width:20px;height:20px;color:var(--mint);flex:none}
 .actividad-item b{display:block;font-size:.85rem;font-weight:650;overflow-wrap:anywhere}
 .actividad-item .sub{font-size:.75rem}
-.actividad-item time{font-family:var(--font-mono);font-size:.7rem;color:var(--sub);flex:none}
+.actividad-item time{font-family:var(--font-mono);font-size:.7rem;color:var(--sub);flex:none;white-space:nowrap}
 
 /* ===== Listas de opciones (Más) ===== */
 .lista-op{background:var(--card2);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:10px}
@@ -189,6 +209,7 @@ details.animal summary .n{margin-left:auto}details.animal summary>span:nth-child
 .lista-op .op b{display:block;font-size:.88rem;font-weight:650}
 .lista-op .op .sub{font-size:.75rem}
 .lista-op .op .chevron{width:18px;height:18px;color:var(--sub);flex:none}
+.lista-op .op .chevron svg{width:18px;height:18px}
 @media (hover:hover){.lista-op .op:hover{background:var(--card3);box-shadow:none}}
 .grupo-op{margin-bottom:16px}
 .grupo-op>h2{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);margin:0 0 7px;padding-left:2px}
