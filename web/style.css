@@ -3,7 +3,7 @@
   --bg:#f9faf5;--bg2:#f3f4ef;--card:#fff;--card2:#f3f4ef;--card3:#edeeea;
   --fg:#191c1a;--sub:#414942;--line:#c0c9c0;--line2:#717972;
   --acc:#00361e;--acc2:#1b4d32;--on:#fff;--soft:#d2e8d6;--soft2:#89bd9a;
-  --mint:#6fcf97;--gold:#c8b84e;--tag:#c8b84e;--tagfg:#241c00;
+  --mint:#6fcf97;--chapeta:#1b4d32;--gold:#c8b84e;--tag:#c8b84e;--tagfg:#241c00;
   --bad:#ba1a1a;--warn:#e8b948;--warnbg:#fdf6d8;
   --hero:#1b4d32;--hero2:#223428;--herofg:#d2e8d6;
   --glass:rgba(249,250,245,.86);
@@ -18,7 +18,7 @@
 @media (prefers-color-scheme:dark){:root:not([data-tema="claro"]){
   --bg:#0c0f0d;--bg2:#111412;--card:#191c1a;--card2:#191c1a;--card3:#1d201e;
   --fg:#e1e3df;--sub:#a5ada5;--line:#2b322c;--line2:#717972;
-  --acc:#9ed3af;--acc2:#b6ccbb;--on:#01391f;--soft:#223428;--soft2:#2b322c;
+  --acc:#9ed3af;--acc2:#b6ccbb;--on:#01391f;--soft:#223428;--soft2:#2b322c;--chapeta:#6fcf97;
   --bad:#ffb4ab;--warn:#e8b948;--warnbg:#3a3012;
   --hero:#1b4d32;--hero2:#223428;--herofg:#d2e8d6;
   --glass:rgba(17,20,18,.86);
@@ -29,7 +29,7 @@
 :root[data-tema="oscuro"]{
   --bg:#0c0f0d;--bg2:#111412;--card:#191c1a;--card2:#191c1a;--card3:#1d201e;
   --fg:#e1e3df;--sub:#a5ada5;--line:#2b322c;--line2:#717972;
-  --acc:#9ed3af;--acc2:#b6ccbb;--on:#01391f;--soft:#223428;--soft2:#2b322c;
+  --acc:#9ed3af;--acc2:#b6ccbb;--on:#01391f;--soft:#223428;--soft2:#2b322c;--chapeta:#6fcf97;
   --bad:#ffb4ab;--warn:#e8b948;--warnbg:#3a3012;
   --hero:#1b4d32;--hero2:#223428;--herofg:#d2e8d6;
   --glass:rgba(17,20,18,.86);
@@ -146,12 +146,10 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background-ima
 .filtros .dos{margin:2px 0 10px}
 .ficha-rapida{padding:16px;display:flex;flex-direction:column;gap:14px}
 .ficha-rapida .ficha-linea{font-size:1rem}
-.chapeta-mint{font-family:var(--font-mono);font-size:1.45rem;font-weight:700;letter-spacing:-.02em;color:var(--mint)}
-.mini-metricas{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.mini-metricas>div{background:var(--card3);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
-.mini-metricas span{display:block;font-size:.72rem;margin-bottom:3px}
-.mini-metricas b{font-family:var(--font-display);font-size:1.05rem;display:block;overflow-wrap:anywhere}
+.ficha-rapida .ficha-datos{flex:1}
 .ficha-rapida .pri{margin-top:0}
+/* Muestra visual del pelaje (mismo patrón que la franja de las filas). */
+.pelaje{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background-image:var(--ca);background-size:cover;background-position:center;flex:none}
 .fila-busqueda{padding:12px}
 .fila-busqueda .busq-izq{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .fila-busqueda .busq-izq .sub{font-size:.75rem}
@@ -162,7 +160,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background-ima
 .fila>span{flex:1;min-width:0;overflow-wrap:anywhere}.fila b.n{white-space:nowrap;font-weight:700;color:var(--acc)}
 div.fila{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:11px 12px}
 /* Chapeta como en Stitch: mint mono, sin etiqueta física ni fondo. */
-.arete{display:inline-block;color:var(--mint);font-family:var(--font-mono);font-weight:700;letter-spacing:-.02em;font-size:1.02rem;line-height:1.3;padding:2px 0;min-width:54px;max-width:110px;text-align:left;overflow-wrap:anywhere;flex:none!important}
+.arete{display:inline-block;color:var(--chapeta);font-family:var(--font-mono);font-weight:700;letter-spacing:-.02em;font-size:1.02rem;line-height:1.3;padding:2px 0;min-width:54px;max-width:110px;text-align:left;overflow-wrap:anywhere;flex:none!important}
 /* Tarjetas de animal: franja de color de 9 px al borde derecho, a toda la altura. */
 .fila.fila-animal,.card.fila-animal{padding-right:22px;background-image:linear-gradient(to right,rgba(128,128,128,.35) 0 1px,transparent 1px),var(--ca,linear-gradient(var(--line),var(--line)));background-size:9px 100%;background-position:right top;background-repeat:no-repeat}
 .aviso{background:var(--warnbg);border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);border-left:4px solid var(--warn);border-radius:12px;padding:11px 14px;margin:10px 0;font-size:.88rem}
@@ -185,7 +183,8 @@ details.animal summary .n{margin-left:auto}details.animal summary>span:nth-child
 .ficha-linea{font-weight:650;margin:6px 0 0}
 .ficha-peso{text-align:right;flex:none}
 .ficha-peso b{font-family:var(--font-display);font-size:1.35rem;display:block}
-.ficha-peso span{font-size:.75rem;color:var(--mint)}
+.ficha-peso span{font-size:.75rem;color:var(--sub)}
+.ficha-peso .delta{color:var(--chapeta);font-weight:650;font-family:var(--font-mono)}
 .historial{display:flex;flex-direction:column;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:4px 12px;margin-bottom:10px}
 .historial .par:last-child{border-bottom:0}
 

@@ -15,7 +15,7 @@ import { traslados, htmlTrasladosAnimal, activarTrasladosAnimal } from './trasla
 import { gastos, registros, cambios } from './registros.ts';
 import { config, colores, usuarios } from './config.ts';
 import { movimientos, calcularEstadisticas, kgo, dec2 } from './movimientos.ts';
-import { manejo, htmlLoteManejoAnimal, activarLoteManejoAnimal } from './manejo.ts';
+import { manejo, htmlLoteManejoAnimal, activarLoteManejoAnimal, grupoDeAnimal } from './manejo.ts';
 import { informe as informePantalla } from './informe.ts';
 
 // ---------- utilidades ----------
@@ -105,14 +105,19 @@ function iconoEvento(tipo: string) {
 }
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+function fechaTexto(iso: string) {
+  const d = String(iso ?? '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return d || 'sin fecha';
+  const [y, m, day] = d.split('-');
+  return `${day} ${MESES[Number(m) - 1] ?? ''} ${y}`;
+}
 function fechaDia(iso: string) {
   const d = String(iso ?? '').slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return d || '—';
   if (d === hoy()) return 'Hoy';
   const ayer = new Date(); ayer.setDate(ayer.getDate() - 1); ayer.setMinutes(ayer.getMinutes() - ayer.getTimezoneOffset());
   if (d === ayer.toISOString().slice(0, 10)) return 'Ayer';
-  const [y, m, day] = d.split('-');
-  return `${day} ${MESES[Number(m) - 1] ?? ''} ${y}`;
+  return fechaTexto(d);
 }
 
 // La actividad se agrupa por fecha y tipo: "Se vendieron 20 animales · 09 dic 2026".
@@ -305,19 +310,18 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
     </details>
     <div id="res"></div>`;
     const destacado = (a: AnimalV) => {
-      const pes = ult.get(a.id);
+      const pes = ult.get(a.id), grupo = grupoDeAnimal(a.id)?.nombre;
+      const dif = pes && a.pesoIngreso ? pes.kg - a.pesoIngreso : 0;
+      const delta = dif ? `${dif > 0 ? '+' : '−'}${kgs(Math.abs(dif))}` : '';
       return `<section class="ficha ficha-rapida" aria-label="Ficha rápida del animal">
       <div class="ficha-cab">
+        <span class="pelaje" aria-hidden="true" style="--ca:${imagenColor(a.color)}"></span>
         <div class="ficha-datos">
-          <div class="ficha-chapeta"><span class="chapeta-mint">${esc(a.numero)}</span><span class="tag">${esc(a.cat)}</span></div>
+          <div class="ficha-chapeta"><span class="arete">${esc(a.numero)}</span><span class="tag">${esc(a.cat)}</span></div>
           <p class="ficha-linea">${esc(a.color)} · ${esc(a.lote)}</p>
-          <p class="sub">${esc(m.fincaNombre(a.fincaId))} · Ingreso ${esc(a.fechaCompra || 'sin fecha')}</p>
+          <p class="sub">${grupo ? 'Manejo: ' + esc(String(grupo)) : 'Ingreso'} · ${esc(fechaTexto(a.fechaCompra ?? ''))}</p>
         </div>
-        <div class="ficha-peso"><b>${kgs(pesoDe(a))}</b><span>${pes ? 'último peso' : 'peso de compra'}</span></div>
-      </div>
-      <div class="mini-metricas">
-        <div><span class="sub">Costo total</span><b>${plata(a.costo)}</b></div>
-        <div><span class="sub">Peso compra</span><b>${kgs(a.pesoIngreso)}</b></div>
+        <div class="ficha-peso"><b>${kgs(pesoDe(a))}</b>${delta ? `<span class="delta">${delta}</span>` : ''}</div>
       </div>
       <button class="pri" data-a="${esc(a.id)}">${V.pesar ? 'Registrar nuevo pesaje' : 'Ver ficha completa'}</button>
     </section>`;
@@ -364,9 +368,8 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
     <div class="card"><div class="metricas">
       <div class="metrica"><span class="sub">Costo</span><b>${plata(a.costo)}</b></div>
       <div class="metrica"><span class="sub">Peso de compra</span><b>${kgs(a.pesoIngreso)}${a.pesoEstimado ? ' (est.)' : ''}</b></div>
-      <div class="metrica"><span class="sub">Último peso</span><b>${u ? kgs(u.kg) : '—'}</b></div>
       <div class="metrica"><span class="sub">Ganancia diaria</span><b>${gdp}</b></div>
-    </div>${par('Días desde la compra', String(dias))}${a.senas ? par('Señas', esc(a.senas)) : ''}</div>
+    </div>${a.senas ? par('Señas', esc(a.senas)) : ''}</div>
     ${g.aviso ? `<div class="aviso">${esc(g.aviso)}</div>` : ''}
     ${puede() && a.estado === 'Disponible' ? `<h2>Registrar nuevo pesaje</h2><div class="card"><div class="dos"><div><label for="pk">Peso (kg)</label><input id="pk" inputmode="decimal" autocomplete="off" ${V.pesar ? 'autofocus' : ''}></div><div><label for="pf">Fecha</label><input id="pf" type="date" value="${hoy()}"></div></div><div class="err" role="alert"></div><button class="pri" data-guardar-peso>Guardar peso</button></div>` : ''}
     <div class="seccion-cab"><h2>Historial de pesajes</h2><span class="sub">${pes.length} registro${pes.length === 1 ? '' : 's'}</span></div>
