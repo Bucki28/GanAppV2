@@ -14,10 +14,46 @@
 <title>Ganado en Finca</title>
 </head>
 <body>
-<header id="topbar" aria-label="Barra superior"></header>
-<div class="wrap"><div id="barra" role="status" hidden></div><main id="vista"><p class="sub">Cargando…</p></main></div>
+<header id="topbar" aria-label="Barra superior">
+<div class="topbar-inner" aria-hidden="true">
+<span class="sk sk-topbar-org"></span>
+<div class="topbar-acciones"><span class="sk sk-circulo chico"></span><span class="sk sk-chip"></span></div>
+</div>
+</header>
+<div class="wrap"><div id="barra" role="status" hidden></div><main id="vista" aria-busy="true">
+<p class="visual-oculto" role="status">Descargando los datos de la ganadería…</p>
+<div class="hero sk-hero" aria-hidden="true">
+<span class="sk sk-linea" style="width:44%"></span>
+<span class="sk sk-num"></span>
+<span class="sk sk-linea" style="width:66%"></span>
+<span class="sk sk-grande" style="width:34%"></span>
+<span class="sk sk-linea" style="width:48%"></span>
+<div class="sk-cats"><span class="sk sk-chip chico"></span><span class="sk sk-chip chico"></span><span class="sk sk-chip chico"></span></div>
+</div>
+<div class="tiles" aria-hidden="true">
+<div class="sk-tile"><span class="sk sk-icono"></span><span class="sk sk-linea" style="width:70%"></span></div>
+<div class="sk-tile"><span class="sk sk-icono"></span><span class="sk sk-linea" style="width:64%"></span></div>
+<div class="sk-tile"><span class="sk sk-icono"></span><span class="sk sk-linea" style="width:74%"></span></div>
+<div class="sk-tile"><span class="sk sk-icono"></span><span class="sk sk-linea" style="width:62%"></span></div>
+<div class="sk-tile"><span class="sk sk-icono"></span><span class="sk sk-linea" style="width:72%"></span></div>
+<div class="sk-tile"><span class="sk sk-icono"></span><span class="sk sk-linea" style="width:66%"></span></div>
+<div class="sk-tile"><span class="sk sk-icono"></span><span class="sk sk-linea" style="width:70%"></span></div>
+<div class="sk-tile"><span class="sk sk-icono"></span><span class="sk sk-linea" style="width:60%"></span></div>
+</div>
+<div class="sk-cab" aria-hidden="true"><span class="sk sk-titulo"></span><span class="sk sk-linea" style="width:26%"></span></div>
+<div class="sk-filas" aria-hidden="true">
+<div class="sk-fila"><div class="sk-col"><span class="sk sk-linea" style="width:56%"></span><span class="sk sk-linea" style="width:82%"></span></div><span class="sk sk-mini"></span></div>
+<div class="sk-fila"><div class="sk-col"><span class="sk sk-linea" style="width:48%"></span><span class="sk sk-linea" style="width:74%"></span></div><span class="sk sk-mini"></span></div>
+<div class="sk-fila"><div class="sk-col"><span class="sk sk-linea" style="width:60%"></span><span class="sk sk-linea" style="width:78%"></span></div><span class="sk sk-mini"></span></div>
+</div>
+<div class="sk-cab" aria-hidden="true"><span class="sk sk-titulo" style="width:32%"></span></div>
+<div class="sk-filas" aria-hidden="true">
+<div class="sk-fila"><div class="sk-col"><span class="sk sk-linea" style="width:52%"></span><span class="sk sk-linea" style="width:70%"></span></div><span class="sk sk-mini"></span></div>
+<div class="sk-fila"><div class="sk-col"><span class="sk sk-linea" style="width:44%"></span><span class="sk sk-linea" style="width:66%"></span></div><span class="sk sk-mini"></span></div>
+</div>
+</main></div>
 <div id="toast" role="status" hidden></div>
-<nav id="nav" aria-label="Secciones"></nav>
+<nav id="nav" aria-label="Secciones"><span class="sk-nav" aria-hidden="true"></span><span class="sk-nav" aria-hidden="true"></span><span class="sk-nav" aria-hidden="true"></span><span class="sk-nav" aria-hidden="true"></span><span class="sk-nav" aria-hidden="true"></span></nav>
 <noscript>Esta aplicación necesita JavaScript.</noscript>
 <script type="module" src="app.js"></script>
 </body>

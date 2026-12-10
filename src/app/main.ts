@@ -187,9 +187,36 @@ const ir = (p: string, extra: Partial<typeof V> = {}) => { Object.assign(V, extr
 C.ir = ir as any; C.toast = toast; C.pintar = () => pintar(); C.cargar = () => cargar(); C.subir = () => void sincronizar().then(refrescar);
 
 // ---------- ingreso ----------
+// El esqueleto vive en index.html para que la primera pintura ya lo muestre;
+// aquí se guarda una copia y se reutiliza mientras se descargan los datos.
+const ESQ = { topbar: '', vista: '', nav: '' };
+function capturarEsqueleto() {
+  ESQ.topbar = document.getElementById('topbar')?.innerHTML ?? '';
+  ESQ.vista = document.getElementById('vista')?.innerHTML ?? '';
+  ESQ.nav = document.getElementById('nav')?.innerHTML ?? '';
+}
+function pintarEsqueleto(texto = 'Cargando los datos de la ganadería…') {
+  document.body.classList.remove('login-activo');
+  const t = document.getElementById('topbar');
+  if (t) { t.hidden = false; t.innerHTML = ESQ.topbar; }
+  const v = document.getElementById('vista');
+  if (v) {
+    v.innerHTML = ESQ.vista;
+    v.setAttribute('aria-busy', 'true');
+    const aviso = v.querySelector<HTMLElement>('[role="status"]');
+    if (aviso) aviso.textContent = texto;
+  }
+  const n = document.getElementById('nav');
+  if (n) n.innerHTML = ESQ.nav;
+  const b = document.getElementById('barra');
+  if (b) b.hidden = true;
+  scrollTo(0, 0);
+}
+
 async function pantallaIngreso(msg = '') {
   pintarTopbar();
   $('nav').innerHTML = '';
+  $('#vista').removeAttribute('aria-busy');
   const barra = document.getElementById('barra');
   if (barra) barra.hidden = true;
   document.body.classList.add('login-activo');
@@ -283,7 +310,7 @@ const campoOrg = () => `<label for="ino">Nombre de su ganadería</label><input i
 
 async function entrar(primera: boolean) {
   document.body.classList.remove('login-activo');
-  $('#vista').innerHTML = `<p class="sub">${primera ? 'Descargando los datos de la ganadería…' : 'Abriendo…'}</p>`;
+  pintarEsqueleto(primera ? 'Descargando los datos de la ganadería…' : 'Abriendo los datos de la finca…');
   if (primera) { const r = await sincronizar(); if (r.error || r.sinRed) { C.S = S = null; await meta.set('sesion', undefined); return pantallaIngreso(r.error ? 'No se pudieron descargar los datos: ' + r.error : 'Sin señal: la primera vez necesita internet.'); } }
   await cargar(); ir('inicio');
   if (!primera) void sincronizar().then(refrescar);
@@ -294,6 +321,7 @@ async function refrescar() { await cargar(); if (!document.activeElement || !(do
 async function pintar() {
   if (!S || !M) return;
   document.body.classList.remove('login-activo');
+  $('#vista').removeAttribute('aria-busy');
   pintarTopbar();
   const marca = ({ animal: 'buscar', lote: 'lotes', manejo: 'lotes', ventas: 'vender', venta: 'vender', compra: 'comprar',
     movimientos: 'inicio', bajas: 'mas', traslados: 'mas', gastos: 'mas', registros: 'mas', config: 'mas', colores: 'mas', cambios: 'mas', usuarios: 'mas', informe: 'mas' } as Record<string, string>)[V.p] ?? V.p;
@@ -638,6 +666,7 @@ async function cambiarOrg(orgId: string, orgNombre: string, rol: string) {
 
 // ---------- arranque ----------
 async function iniciar() {
+  capturarEsqueleto();
   aplicarTema(temaActual());
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (temaActual() === 'auto') aplicarTema('auto'); });
   setRapidos((await meta.get<string[]>('rapidos')) ?? null);
