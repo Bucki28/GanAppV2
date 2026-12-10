@@ -227,6 +227,8 @@ details.animal summary .n{margin-left:auto}details.animal summary>span:nth-child
 
 /* ===== Actividad reciente ===== */
 .seccion-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 10px}
+.seccion-cab>div{min-width:0}
+.seccion-cab .sub{display:block}
 .seccion-cab h2{margin:0}
 .actividad{display:flex;flex-direction:column;gap:7px}
 .actividad-item{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
@@ -333,6 +335,40 @@ nav#nav svg{width:21px;height:21px}
 @keyframes sube{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
 #toast{animation:sube .28s var(--ease)}
 .visor,.foto.grande{animation:aparece .2s ease-out}
+
+/* ===== Comprar · flujo Stitch ===== */
+.cat-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 4px}
+.cat-cab h2{margin:0;font-size:.95rem}
+.segmento button>svg{width:16px;height:16px;flex:none}
+.segmento.cuatro-cols{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pill-mini{display:inline-flex;align-items:center;gap:6px;min-height:36px;width:auto;margin:0;padding:5px 13px;border-radius:999px;border:1px solid var(--line);background:var(--card2);color:var(--acc);font-size:.78rem;font-weight:650;flex:none;box-shadow:none}
+.pill-mini svg{width:16px;height:16px}
+.toggle-bloque{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:14px 0 0;padding:9px 12px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:.85rem;text-align:left;box-shadow:none}
+.toggle-bloque .toggle-texto{display:flex;flex-direction:column;gap:1px;min-width:0}
+.toggle-bloque .toggle-texto b{font-weight:650}
+.toggle-bloque .toggle-texto small{color:var(--sub);font-size:.75rem;font-weight:500}
+.toggle-bloque .switch{position:relative;width:38px;height:22px;border-radius:999px;background:var(--card3);border:1px solid var(--line);flex:none;transition:background .18s var(--ease),border-color .18s}
+.toggle-bloque .switch::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--sub);transition:transform .18s var(--ease),background .18s}
+.toggle-bloque.on{background:var(--soft);border-color:var(--soft2);color:var(--acc)}
+.toggle-bloque.on .switch{background:var(--acc);border-color:var(--acc)}
+.toggle-bloque.on .switch::after{transform:translateX(16px);background:var(--on)}
+.bloque-campos{margin-top:10px}
+.acciones-compra{margin-top:16px}
+.resumen-viaje{gap:6px}
+.resumen-viaje .fila-res{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.resumen-viaje .fila-res>div{min-width:0}
+.resumen-viaje .mono{flex:none;color:var(--acc)}
+.panel-modo[hidden]{display:none!important}
+.metodos{margin-top:2px}
+.chip-color{display:inline-flex;align-items:center;gap:7px}
+.chip-color .punto{width:12px;height:12px;border-radius:50%;border:1px solid rgba(128,128,128,.55);flex:none;background:var(--ca)}
+.dropzone{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:132px;border:1.5px dashed var(--line2);border-radius:14px;background:var(--card);color:var(--sub);font-size:.85rem;text-align:center;padding:16px;margin:0;cursor:pointer}
+.dropzone svg{width:28px;height:28px;color:var(--acc)}
+.dropzone b{color:var(--fg)}
+.foto-planilla{display:block;width:100%;height:144px;object-fit:cover;border-radius:12px 12px 0 0;border:1px solid var(--line);border-bottom:0;background:var(--bg2)}
+.barra-foto{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:.82rem}
+.foto-planilla+.barra-foto{border-radius:0 0 12px 12px}
+.barra-hoja svg{width:16px;height:16px;vertical-align:-3px;margin-right:2px}
 
 /* ===== Responsive ===== */
 @media (max-width:380px){

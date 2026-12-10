@@ -11,8 +11,24 @@ interface Linea { cat: string; cab: string; kg: string; precio: string; modo?: '
 interface Chap { n: string; color: string; peso: string }
 interface FilaTabla { n: string; color: string; peso: string; dudas?: string; ok?: boolean }
 interface Tabla { i: number; texto: string; filas: FilaTabla[]; foto?: string; totalCab?: number | null; totalKg?: number | null; tachadas?: number; notas?: string; comparada?: boolean; proveedor?: string }
+type Metodo = 'manual' | 'foto' | 'texto' | 'csv';
 const RAPIDOS = ['Blanco', 'Rojo', 'Moro', 'Amarillo', 'Negro', 'Barcino', 'Pinto', 'Pardo'];
-const nuevo = () => ({ paso: 1, nombre: '', procedencia: '', fecha: hoy(), finca: '', flete: '', doc: '', obs: '', lineas: [{ cat: '', cab: '', kg: '', precio: '' }] as Linea[], chap: [] as Chap[][], ok: [] as boolean[], tabla: null as Tabla | null, activa: 0, color: '' });
+const nuevo = () => ({ paso: 1, nombre: '', procedencia: '', fecha: hoy(), finca: '', flete: '', doc: '', obs: '', lineas: [{ cat: '', cab: '', kg: '', precio: '', modo: 'sumar' as Linea['modo'] }] as Linea[], chap: [] as Chap[][], ok: [] as boolean[], tabla: null as Tabla | null, activa: 0, color: '', metodo: 'manual' as Metodo, borrador: { n: '', peso: '' } });
+
+// Iconos Material Symbols Outlined (inline para seguir funcionando sin conexión).
+const icoC = (d: string) => `<svg width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">${d}</svg>`;
+const IC = {
+  add: icoC('<path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/>'),
+  quitar: icoC('<path d="M200-440v-80h560v80H200Z"/>'),
+  check: icoC('<path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/>'),
+  adelante: icoC('<path d="M647-440H160v-80h487L423-744l57-57 320 320-320 320-57-57 224-224Z"/>'),
+  atras: icoC('<path d="m313-440 224 224-57 56-320-320 320-320 57 56-224 224h487v80H313Z"/>'),
+  editar: icoC('<path d="M200-200h57l391-391-57-57-391 391v57Zm-80 80v-170l528-527q12-11 26.5-17t30.5-6q16 0 31 6t26 18l55 56q12 11 17.5 26t5.5 30q0 16-5.5 30.5T817-647L290-120H120Zm640-584-56-56 56 56Zm-141 85-28-29 57 57-29-28Z"/>'),
+  foto: icoC('<path d="M480-260q75 0 127.5-52.5T660-440q0-75-52.5-127.5T480-620q-75 0-127.5 52.5T300-440q0 75 52.5 127.5T480-260Zm0-80q-42 0-71-29t-29-71q0-42 29-71t71-29q42 0 71 29t29 71q0 42-29 71t-71 29ZM160-120q-33 0-56.5-23.5T80-200v-480q0-33 23.5-56.5T160-760h126l74-80h240l74 80h126q33 0 56.5 23.5T880-680v480q0 33-23.5 56.5T800-120H160Zm0-80h640v-480H638l-73-80H395l-73 80H160v480Zm320-240Z"/>'),
+  pegar: icoC('<path d="M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h168q13-36 43.5-58t68.5-22q38 0 68.5 22t43.5 58h168q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm80-80h400v-80H280v80Zm0-160h400v-80H280v80Zm0-160h400v-80H280v80Zm200-190q13 0 21.5-8.5T510-820q0-13-8.5-21.5T480-850q-13 0-21.5 8.5T450-820q0 13 8.5 21.5T480-790ZM200-200v-560 560Z"/>'),
+  subir: icoC('<path d="M440-200h80v-167l64 64 56-57-160-160-160 160 57 57 63-64v167ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520ZM240-800v200-200 640-640Z"/>'),
+  alerta: icoC('<path d="m40-120 440-760 440 760H40Zm138-80h604L480-720 178-200Zm330.5-51.5Q520-263 520-280t-11.5-28.5Q497-320 480-320t-28.5 11.5Q440-297 440-280t11.5 28.5Q463-240 480-240t28.5-11.5ZM440-360h80v-200h-80v200Zm40-100Z"/>'),
+};
 let K = nuevo();
 const NORMAL_COL: Record<string, string> = { blanca: 'Blanco', blanco: 'Blanco', amarilla: 'Amarillo', amarillo: 'Amarillo', amarsilla: 'Amarillo', roja: 'Rojo', rojo: 'Rojo', negra: 'Negro', negro: 'Negro', moro: 'Moro', mora: 'Moro', barcino: 'Barcino', barcina: 'Barcino', cafe: 'Café', 'café': 'Café', pinto: 'Pinto', pinta: 'Pinto', pardo: 'Pardo', parda: 'Pardo', osco: 'Osco', osca: 'Osco' };
 const normColor = (t: string) => { const s = t.trim(); return NORMAL_COL[s.toLowerCase()] ?? s; };
@@ -60,39 +76,57 @@ export async function compra() {
 
 function paso1() {
   const f = fincasActivas(); if (!K.finca && f[0]) K.finca = f[0].id;
+  const todoBloque = K.lineas.every((l) => l.modo === 'total');
   $('#vista').innerHTML = `<div class="paso-cab"><div><p class="kicker">Paso 1 de 2 · El viaje</p><h1>Comprar</h1></div><span class="pastilla">${esc(C.S!.rol)}</span></div>
+  <div class="segmento dos-cols" role="tablist" aria-label="Pasos de la compra">
+    <button type="button" class="on" data-paso="1" role="tab" aria-selected="true">1. Datos del viaje</button>
+    <button type="button" data-paso="2" role="tab" aria-selected="false">2. Poner chapetas</button>
+  </div>
+  <div class="err" id="err-paso" role="alert"></div>
   <div class="card">${campo('cn', 'Nombre del lote', K.nombre, 'placeholder="Ej.: Lucho 20jun26"')}${campo('cp', 'Procedencia (opcional)', K.procedencia)}
   <div class="dos"><div><label for="cf">Fecha</label><input id="cf" type="date" value="${esc(K.fecha)}"></div><div>${plataCampo('cl', 'Flete total', K.flete)}</div></div>
-  ${f.length > 1 ? `<label for="cfi">Finca que recibe</label><select id="cfi">${f.map((x) => `<option value="${esc(x.id)}" ${K.finca === x.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}
+  ${f.length ? `<label for="cfi">Finca que recibe</label><select id="cfi">${f.map((x) => `<option value="${esc(x.id)}" ${K.finca === x.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}
   ${campo('cd', 'Guía de movilización (opcional)', K.doc)}</div>
-  <div class="seccion-cab"><h2>Categorías del viaje</h2><span class="sub">${K.lineas.length} categoría${K.lineas.length === 1 ? '' : 's'}</span></div>
+  <div class="seccion-cab"><div><h2>Categorías del viaje</h2><span class="sub">${K.lineas.length} categoría${K.lineas.length === 1 ? '' : 's'}</span></div><button type="button" class="pill-mini" id="mas">${IC.add} Otra categoría</button></div>
   ${K.lineas.map((l, i) => {
-    const sumar = l.modo === 'sumar', rows = K.chap[i] ?? [];
-    return `<div class="card" data-li="${i}"><label>Categoría</label>${chips('data-lc', cats(), l.cat)}
-    <label>Los kg se obtienen</label><div class="chips"><button type="button" data-lmod="total" class="${sumar ? '' : 'on'}">Escribiendo el total</button><button type="button" data-lmod="sumar" class="${sumar ? 'on' : ''}">Sumando cada animal</button></div>
+    const sumar = l.modo !== 'total', rows = K.chap[i] ?? [];
+    return `<div class="card" data-li="${i}"><div class="cat-cab"><h2>Categoría ${i + 1}</h2>${K.lineas.length > 1 ? `<button type="button" class="x" data-quitar="${i}" aria-label="Quitar categoría">×</button>` : ''}</div>
+    <label>Categoría</label>${chips('data-lc', cats(), l.cat)}
+    ${plataCampo(`pk${i}`, 'Precio por kg (sin flete)', l.precio).replace('<input ', '<input data-lf="precio" ')}
+    <button type="button" class="toggle-bloque ${sumar ? '' : 'on'}" data-ltoggle="${i}" role="switch" aria-checked="${!sumar}">
+      <span class="toggle-texto"><b>Sin chapetas</b><small>${sumar ? 'Ingresar cantidad y kg totales' : 'En bloque · cabezas y kg totales'}</small></span>
+      <span class="switch" aria-hidden="true"></span>
+    </button>
     ${sumar ? `<p class="sub">${rows.length ? `${rows.length} animal(es) · ${kgs(redondo(rows.reduce((n, x) => n + num(x.peso), 0)))}` : 'Las cabezas y kg se sumarán en el paso 2 al agregar los animales.'}</p>`
-      : `<div class="dos"><div><label>Cabezas</label><input data-lf="cab" inputmode="numeric" value="${esc(l.cab)}" autocomplete="off"></div><div><label>Kg totales</label><input data-lf="kg" inputmode="decimal" value="${esc(l.kg)}" autocomplete="off"></div></div>`}
-    ${plataCampo(`pk${i}`, 'Precio por kg (sin flete)', l.precio).replace('<input ', '<input data-lf="precio" ')}${K.lineas.length > 1 ? `<button class="sec" data-quitar="${i}">Quitar esta categoría</button>` : ''}</div>`;
+      : `<div class="dos bloque-campos"><div><label>Cabezas</label><input data-lf="cab" inputmode="numeric" value="${esc(l.cab)}" autocomplete="off"></div><div><label>Kg totales</label><input data-lf="kg" inputmode="decimal" value="${esc(l.kg)}" autocomplete="off"></div></div>`}
+    </div>`;
   }).join('')}
-  <button class="sec" id="mas">+ Agregar otra categoría</button>
-  <div id="resumen"></div><div class="err" role="alert"></div>
-  <button class="pri" id="sig">Seguir: poner chapetas</button><button class="sec" id="solo">Guardar sin chapetas (todo en bloque)</button>`;
+  <div id="resumen"></div>
+  <div class="acciones-compra"><button class="pri" id="sig">${todoBloque ? `${IC.check} Guardar compra` : `Seguir: poner chapetas ${IC.adelante}`}</button></div>`;
   const leer = () => { K.nombre = $<HTMLInputElement>('#cn').value; K.procedencia = $<HTMLInputElement>('#cp').value; K.fecha = $<HTMLInputElement>('#cf').value; K.flete = $<HTMLInputElement>('#cl').value; K.doc = $<HTMLInputElement>('#cd').value;
     const fi = $<HTMLSelectElement>('#cfi'); if (fi) K.finca = fi.value;
     document.querySelectorAll<HTMLElement>('[data-li]').forEach((c) => { const l = K.lineas[Number(c.dataset.li)]!; c.querySelectorAll<HTMLInputElement>('[data-lf]').forEach((i) => ((l as any)[i.dataset.lf!] = i.value)); }); };
-  const resumen = () => { try { if (K.lineas.some((l, i) => l.modo === 'sumar' && !(K.chap[i]?.length))) { $('#resumen').innerHTML = ''; return; } const r = calcular(); $('#resumen').innerHTML = `<h2>Costo por categoría</h2>${r.map((x) => `<div class="card"><b>${esc(x.categoria)}</b> <span class="sub">${x.cabezas} cab · ${kgs(x.kg)}</span><div class="par"><span>Flete asignado</span><b>${plata(x.fleteAsignado)}</b></div><div class="par"><span>Valor de la compra</span><b>${plata(x.valorTotal)}</b></div><div class="par"><span>Precio por kg en finca</span><b>${plata(Math.round(x.precioKgFinca))}</b></div></div>`).join('')}<div class="par"><span>Total</span><b>${plata(r.reduce((n, x) => n + x.valorTotal, 0))}</b></div>`; } catch { $('#resumen').innerHTML = ''; } };
+  const resumen = () => { try { if (K.lineas.some((l, i) => l.modo !== 'total' && !(K.chap[i]?.length))) { $('#resumen').innerHTML = '<p class="sub">El costo se calcula al cargar los animales en el paso 2.</p>'; return; } const r = calcular(); $('#resumen').innerHTML = `<h2>Costo por categoría</h2>${r.map((x) => `<div class="card"><b>${esc(x.categoria)}</b> <span class="sub">${x.cabezas} cab · ${kgs(x.kg)}</span><div class="par"><span>Flete asignado</span><b>${plata(x.fleteAsignado)}</b></div><div class="par"><span>Valor de la compra</span><b>${plata(x.valorTotal)}</b></div><div class="par"><span>Precio por kg en finca</span><b>${plata(Math.round(x.precioKgFinca))}</b></div></div>`).join('')}<div class="par"><span>Total</span><b>${plata(r.reduce((n, x) => n + x.valorTotal, 0))}</b></div>`; } catch { $('#resumen').innerHTML = ''; } };
   document.querySelectorAll<HTMLInputElement>('input,select').forEach((e) => (e.oninput = () => { if (e.dataset.money !== undefined) dineroEnVivo(e); leer(); resumen(); }));
   document.querySelectorAll<HTMLElement>('[data-lc]').forEach((b) => (b.onclick = () => { const i = Number(b.closest<HTMLElement>('[data-li]')!.dataset.li); K.lineas[i]!.cat = b.dataset.lc!; b.parentElement!.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); resumen(); }));
-  document.querySelectorAll<HTMLElement>('[data-lmod]').forEach((b) => (b.onclick = () => { leer(); const i = Number(b.closest<HTMLElement>('[data-li]')!.dataset.li); K.lineas[i]!.modo = b.dataset.lmod as 'total' | 'sumar'; paso1(); }));
-  $('#mas').onclick = () => { leer(); K.lineas.push({ cat: '', cab: '', kg: '', precio: '' }); paso1(); };
+  document.querySelectorAll<HTMLElement>('[data-ltoggle]').forEach((b) => (b.onclick = () => { leer(); const i = Number(b.dataset.ltoggle); const l = K.lineas[i]!; l.modo = l.modo === 'total' ? 'sumar' : 'total'; paso1(); }));
+  $('#mas').onclick = () => { leer(); K.lineas.push({ cat: '', cab: '', kg: '', precio: '', modo: 'sumar' }); paso1(); };
   document.querySelectorAll<HTMLElement>('[data-quitar]').forEach((b) => (b.onclick = () => { leer(); K.lineas.splice(Number(b.dataset.quitar), 1); paso1(); }));
   const validar = (permitirSumar = false) => {
     leer(); exigir(K.nombre.trim(), 'Escriba el nombre del lote');
     exigir(!(C.M?.datos.compras ?? []).some((c) => !c.deleted_at && String(c.nombre_lote).toLowerCase() === K.nombre.trim().toLowerCase()), 'Ya existe un lote de compra con ese nombre');
     exigir(K.fecha, 'Elija la fecha'); exigir(K.finca, 'Elija la finca'); calcular(permitirSumar);
   };
-  $('#sig').onclick = protegido(() => { validar(true); K.chap = K.lineas.map((_, i) => K.chap[i] ?? []); K.activa = 0; K.paso = 2; paso2(); scrollTo(0, 0); });
-  $('#solo').onclick = protegido(async () => { validar(false); await guardar(); });
+  const irPaso2 = () => { validar(true); K.chap = K.lineas.map((_, i) => K.chap[i] ?? []); K.activa = 0; K.paso = 2; paso2(); scrollTo(0, 0); };
+  document.querySelectorAll<HTMLElement>('[data-paso]').forEach((b) => (b.onclick = () => {
+    if (b.dataset.paso === '1') { K.paso = 1; paso1(); scrollTo(0, 0); return; }
+    protegido(irPaso2, '#err-paso')();
+  }));
+  $('#sig').onclick = protegido(async () => {
+    leer();
+    if (K.lineas.every((l) => l.modo === 'total')) { validar(false); await guardar(); return; }
+    irPaso2();
+  }, '#err-paso');
   resumen();
 }
 
@@ -170,21 +204,65 @@ function revisarFila(f: { n: string; color: string; peso: string }, todas: { n: 
 
 function paso2() {
   const r = calcular(true), i = Math.min(K.activa, r.length - 1), l = r[i]!, rows = K.chap[i] ?? (K.chap[i] = []);
-  const sumar = K.lineas[i]?.modo === 'sumar';
+  const sumar = K.lineas[i]?.modo !== 'total';
   const conCh = r.map((_, j) => (K.chap[j] ?? []).length);
   const sumaPesos = redondo(rows.reduce((n, x) => n + num(x.peso), 0));
   const dif = redondo(l.kg - sumaPesos);
   const tbl = K.tabla?.i === i ? K.tabla : null;
   const dudasTbl = tbl?.filas ? tbl.filas.filter((f) => f.dudas && !f.ok).length : 0;
+  const total = { cab: 0, kg: 0 };
+  r.forEach((_, j) => {
+    const ln = K.lineas[j]!;
+    if (ln.modo !== 'total') { const rr = K.chap[j] ?? []; total.cab += rr.length; total.kg += rr.reduce((n, c) => n + num(c.peso), 0); }
+    else { total.cab += Number(ln.cab) || 0; total.kg += num(ln.kg) || 0; }
+  });
+  const flete = K.flete ? centavosDe(K.flete) : 0;
+  const finca = fincasActivas().find((f) => f.id === K.finca)?.nombre ?? 'la finca';
+  const fecha = K.fecha ? K.fecha.split('-').reverse().join('/') : '';
+  const catsPrecio = r.map((x) => `${esc(x.categoria)} (${plata(x.precioKg)}/kg)`).join(' · ');
+  const tabs: [Metodo, string, string][] = [['manual', 'Manual', IC.editar], ['foto', 'Foto IA', IC.foto], ['texto', 'Pegar', IC.pegar], ['csv', 'CSV', IC.subir]];
+  const otraTabla = K.tabla && K.tabla.i !== i ? K.tabla : null;
 
-  $('#vista').innerHTML = `<div class="paso-cab"><div><p class="kicker">Paso 2 de 2 · Cargar animales</p><h1>Chapetas de la compra</h1></div><span class="pastilla">${esc(C.S!.rol)}</span></div>
-  <p class="sub">${sumar ? 'Agregue cada animal para sumar cabezas y kg.' : 'Es opcional: lo que no registre queda en bloque.'}</p>
-  <div class="chips">${r.map((x, j) => `<button data-t="${j}" class="${j === i ? 'on' : ''}">${esc(x.categoria)} · ${K.lineas[j]?.modo === 'sumar' ? `${conCh[j]} cab` : `${conCh[j]}/${x.cabezas}`}</button>`).join('')}</div>
-  <div class="card resumen-compra"><div class="fila-res"><b>${esc(l.categoria)}</b><span class="mono">${sumar ? `${rows.length} cab · ${kgs(sumaPesos)}` : `${l.cabezas} cab · ${kgs(l.kg)}`}</span></div><p class="sub">${sumar ? 'Las cabezas y kg se calculan con los pesos de abajo.' : `Valor de la compra: ${plata(l.valorTotal)} · con chapeta: ${rows.length} · sin chapeta: ${l.cabezas - rows.length}`}</p></div>
-  <div class="card"><label for="xn">Chapeta</label><input id="xn" autocomplete="off" autocapitalize="off" placeholder="12-4">
-  <label>Color</label>${chips('data-xc', colores(), K.color)}
-  <label for="xp">Peso (kg)</label><input id="xp" inputmode="decimal" autocomplete="off"><div class="err" role="alert"></div><button class="pri" id="xa">Agregar y seguir con otro</button></div>
-  <div class="seccion-cab"><h2>Cargar planilla</h2><span class="sub">Foto con IA, texto o CSV</span></div>
+  $('#vista').innerHTML = `<div class="paso-cab"><div><p class="kicker">Paso 2 de 2 · Poner chapetas</p><h1>Registrar animales</h1></div><button type="button" class="pill-mini" id="editar">${IC.editar} Editar viaje</button></div>
+  <div class="card resumen-compra resumen-viaje"><div class="fila-res"><div><b>${esc(K.nombre || 'Compra')}</b><div class="sub">${catsPrecio}</div></div><span class="mono">${nf.format(total.cab)} cab · ${kgs(redondo(total.kg))}</span></div>
+    <p class="sub">Flete ${plata(Number.isNaN(flete) ? 0 : flete)} · Recibe ${esc(finca)}${fecha ? ` · ${esc(fecha)}` : ''}</p></div>
+  ${otraTabla ? `<div class="aviso">Tiene una tabla sin agregar en ${esc(r[otraTabla.i]?.categoria ?? 'otra categoría')}. <button type="button" class="enlace" data-ir-tabla="${otraTabla.i}">Volver a esa categoría</button></div>` : ''}
+  <div class="seccion-cab"><h2>Categoría</h2><span class="sub">${sumar ? 'Animal por animal' : `En bloque · ${l.cabezas} cab`}</span></div>
+  <div class="chips">${r.map((x, j) => `<button type="button" data-t="${j}" class="${j === i ? 'on' : ''}">${esc(x.categoria)} · ${K.lineas[j]?.modo !== 'total' ? `${conCh[j]} cab` : `${x.cabezas} cab`}</button>`).join('')}</div>
+  <div class="seccion-cab"><h2>Cargar planilla</h2><span class="sub">Manual, foto IA, texto o CSV</span></div>
+  <div class="segmento cuatro-cols metodos" role="tablist" aria-label="Cómo cargar los animales">
+    ${tabs.map(([m, t, ic]) => `<button type="button" data-metodo="${m}" class="${K.metodo === m ? 'on' : ''}" role="tab" aria-selected="${K.metodo === m}">${ic}<span>${t}</span></button>`).join('')}
+  </div>
+  <section class="card panel-modo" id="panel-manual" ${K.metodo === 'manual' ? '' : 'hidden'}>
+    <div class="fila-res"><b>Registrar animal en la app</b><span class="mono">${conCh[i]} registrados</span></div>
+    <p class="sub">${sumar ? 'Agregue cada animal para sumar cabezas y kg.' : `Opcional: quedan ${Math.max(0, l.cabezas - rows.length)} sin chapeta de ${l.cabezas}.`}</p>
+    <div class="dos"><div><label for="xn">Chapeta</label><input id="xn" autocomplete="off" autocapitalize="off" placeholder="12-4" value="${esc(K.borrador.n)}"></div><div><label for="xp">Peso (kg)</label><input id="xp" inputmode="decimal" autocomplete="off" placeholder="355" value="${esc(K.borrador.peso)}"></div></div>
+    <label>Color del animal</label>
+    <div class="chips">${colores().map((c) => `<button type="button" data-xc="${esc(c)}" class="chip-color ${K.color.toLowerCase() === c.toLowerCase() ? 'on' : ''}"><span class="punto" style="--ca:${imagenColor(c)}"></span>${esc(c)}</button>`).join('')}</div>
+    <div class="err" role="alert"></div>
+    <button class="pri" id="xa">${IC.add} Agregar a la lista</button>
+  </section>
+  <section class="card panel-modo" id="panel-foto" ${K.metodo === 'foto' ? '' : 'hidden'}>
+    ${tbl?.foto ? `<img class="foto-planilla" src="${esc(tbl.foto)}" alt="Foto de la planilla de pesaje">` : ''}
+    <div class="barra-foto">
+      <p class="sub" style="margin:0">${tbl?.foto ? 'Planilla leída con IA (leer-planilla)' : 'Tome o elija una foto de la planilla. La IA transcribe chapetas, colores y pesos; usted revisa y compara antes de agregarlos.'}</p>
+      <label class="boton sec" for="tcam" style="width:auto;margin:0">${tbl?.foto ? 'Tomar otra' : 'Cargar desde una foto (IA)'}</label>
+    </div>
+    ${tbl?.foto ? `<div class="barra-hoja"><span class="${dudasTbl ? 'aviso-mini' : 'ok-mini'}">${dudasTbl ? `${IC.alerta} ${dudasTbl} duda${dudasTbl === 1 ? '' : 's'} por revisar` : 'Planilla leída: revise la tabla'}</span>${tbl.totalKg != null ? `<span class="mono">Hoja: ${kgs(tbl.totalKg)}</span>` : ''}</div>` : ''}
+    <input type="file" id="tcam" accept="image/*" hidden>
+    <div class="err" id="tcam-err" role="alert"></div>
+  </section>
+  <section class="card panel-modo" id="panel-texto" ${K.metodo === 'texto' ? '' : 'hidden'}>
+    <p class="sub">Pegue filas desde Excel o WhatsApp. Una fila por animal: chapeta, color y peso.</p>
+    <textarea id="tt" rows="5" style="width:100%" placeholder="12-4&#9;Blanco&#9;250">${esc(tbl?.texto ?? '')}</textarea>
+    <button class="sec" id="tl">${IC.pegar} Revisar la tabla</button>
+    <div class="err" id="texto-err" role="alert"></div>
+  </section>
+  <section class="card panel-modo" id="panel-csv" ${K.metodo === 'csv' ? '' : 'hidden'}>
+    <label class="dropzone" for="tfile">${IC.subir}<b>Seleccionar archivo .csv</b><span class="sub">Columnas esperadas: chapeta, color, peso_kg</span></label>
+    <input type="file" id="tfile" accept=".csv,.txt,.tsv" hidden>
+    <div class="err" id="csv-err" role="alert"></div>
+  </section>
   ${tbl?.filas ? `<div class="card" id="trev"><div class="fila-res"><b>Revise antes de agregar (${tbl.filas.length})</b><span class="mono">${tbl.totalKg != null ? `Hoja: ${kgs(tbl.totalKg)}` : `Tabla: ${kgs(kgFilas(tbl.filas))}`}</span></div>
     <div class="barra-hoja"><span class="${dudasTbl ? 'aviso-mini' : 'ok-mini'}">${dudasTbl ? `${dudasTbl} duda${dudasTbl === 1 ? '' : 's'} por revisar` : 'Sin dudas pendientes'}</span><span class="mono">${kgs(kgFilas(tbl.filas))} en la tabla</span></div>
     ${tbl.foto ? `<img class="foto" id="tfotoimg" src="${esc(tbl.foto)}" alt="Foto de la planilla: toque para ampliar">` : ''}
@@ -195,34 +273,52 @@ function paso2() {
     <div id="tr">${tbl.filas.map((f, j) => `<div class="rev" data-j="${j}"><input aria-label="Chapeta fila ${j + 1}" data-tf="n" data-j="${j}" value="${esc(f.n)}" placeholder="Chapeta"><input aria-label="Color fila ${j + 1}" data-tf="color" data-j="${j}" value="${esc(f.color)}" placeholder="Color"><input aria-label="Peso fila ${j + 1}" data-tf="peso" data-j="${j}" value="${esc(f.peso)}" placeholder="Peso" inputmode="decimal"><button class="x" data-tq="${j}" aria-label="Quitar fila">×</button>${f.dudas && !f.ok ? `<button class="sec revisar" data-tok="${j}">Ya revisé esta fila: está bien</button>` : ''}<small></small></div>`).join('')}</div>
     <div id="ts"></div><div id="tcmp"></div>
     ${tbl.foto ? `<label class="check"><input type="checkbox" id="tcmpck" ${tbl.comparada ? 'checked' : ''}>Comparé la tabla con la foto</label>` : ''}
-    <div class="err" role="alert"></div><button class="pri" id="ta">Agregar estos animales</button><button class="sec" id="tx">Cancelar tabla</button></div>`
-  : `<details class="card"><summary>Cargar una tabla (Excel o CSV)</summary><textarea id="tt" rows="5" style="width:100%" placeholder="12-4&#9;Blanco&#9;250">${esc(tbl?.texto ?? '')}</textarea><label for="tfile">O elegir archivo CSV / TSV</label><input type="file" id="tfile" accept=".csv,.txt,.tsv"><button class="sec" id="tl">Revisar la tabla</button></details>
-  <div class="card"><b>Cargar desde una foto</b><p class="sub">Tome o elija una foto de la planilla. La IA transcribe chapetas, colores y pesos; usted revisa y compara antes de agregarlos.</p><label class="boton sec" for="tcam">Cargar desde una foto (IA)</label><input type="file" id="tcam" accept="image/*" hidden><div class="err" id="tcam-err" role="alert"></div></div>`}
+    <div class="err" role="alert"></div><button class="pri" id="ta">Agregar estos animales</button><button class="sec" id="tx">Cancelar tabla</button></div>` : ''}
+  ${rows.length ? `<div class="seccion-cab"><h2>Animales cargados</h2><span class="sub">${rows.length} · ${kgs(sumaPesos)}</span></div>` : '<p class="sub">Todavía no hay animales cargados en esta categoría.</p>'}
   ${rows.map((x, j) => `<div class="fila fila-animal" style="--ca:${imagenColor(x.color)}"><span class="arete">${esc(x.n)}</span><span>${esc(x.color || 'Sin color')}</span><b class="n">${kgs(num(x.peso))}</b><button class="x" data-q="${j}" aria-label="Quitar">×</button></div>`).join('')}
   ${!sumar && rows.length === l.cabezas ? (dif === 0 ? `<div class="bien">Los pesos cuadran: ${kgs(sumaPesos)}.</div>`
     : `<div class="aviso">Los animales suman <b>${kgs(sumaPesos)}</b> y el total es <b>${kgs(l.kg)}</b>: ${dif > 0 ? 'faltan' : 'sobran'} <b>${kgs(Math.abs(dif))}</b>. Puede corregir un peso o confirmar.<label class="check"><input type="checkbox" id="kok" ${K.ok[i] ? 'checked' : ''}>Dejar así: pago por ${kgs(l.kg)} y el costo se reparte según el peso de cada animal</label></div>`) : ''}
-  <div class="dos"><button id="atras">Volver al paso 1</button><button class="pri" id="gc" style="margin-top:0">Guardar compra</button></div><div class="err" role="alert" id="errg"></div>`;
+  <div class="seccion-cab"><h2>Confirmar compra</h2><span class="sub">${nf.format(total.cab)} cab · ${kgs(redondo(total.kg))}</span></div>
+  <div class="dos"><button id="atras">${IC.atras} Volver al paso 1</button><button class="pri" id="gc" style="margin-top:0">${IC.check} Confirmar y guardar ${nf.format(total.cab)} ${total.cab === 1 ? 'animal' : 'animales'}</button></div><div class="err" role="alert" id="errg"></div>`;
 
+  const xnInp = $<HTMLInputElement>('#xn'), xpInp = $<HTMLInputElement>('#xp');
+  xnInp.oninput = () => { K.borrador.n = xnInp.value; };
+  xpInp.oninput = () => { K.borrador.peso = xpInp.value; };
   document.querySelectorAll<HTMLElement>('[data-t]').forEach((b) => (b.onclick = () => { K.activa = Number(b.dataset.t); paso2(); }));
+  document.querySelectorAll<HTMLElement>('[data-metodo]').forEach((b) => (b.onclick = () => { K.metodo = b.dataset.metodo as Metodo; paso2(); }));
+  const irTabla = document.querySelector<HTMLElement>('[data-ir-tabla]');
+  if (irTabla) irTabla.onclick = () => { K.activa = Number(irTabla.dataset.irTabla); K.metodo = K.tabla?.foto ? 'foto' : 'texto'; paso2(); };
   document.querySelectorAll<HTMLElement>('[data-xc]').forEach((b) => (b.onclick = () => { K.color = K.color.toLowerCase() === b.dataset.xc!.toLowerCase() ? '' : b.dataset.xc!; document.querySelectorAll('[data-xc]').forEach((x) => x.classList.toggle('on', x === b && !!K.color)); }));
   $('#xa').onclick = protegido(() => {
-    const n = $<HTMLInputElement>('#xn').value.trim(), p = num($<HTMLInputElement>('#xp').value);
+    const n = xnInp.value.trim(), p = num(xpInp.value);
     exigir(n, 'Escriba la chapeta'); exigir(p > 0, 'Escriba el peso en kg'); exigir(sumar || rows.length < l.cabezas, `Ya registró las ${l.cabezas} cabezas de esta categoría`);
     if (rows.some((x) => x.n.toLowerCase() === n.toLowerCase()) && !confirm(`Ya agregó una chapeta ${n} en esta compra. ¿Agregar otra igual?`)) return;
-    rows.push({ n, color: K.color, peso: String(p) }); K.ok[i] = false; paso2(); $<HTMLInputElement>('#xn').focus();
+    rows.push({ n, color: K.color, peso: String(p) }); K.ok[i] = false; K.borrador = { n: '', peso: '' }; K.metodo = 'manual'; paso2(); $<HTMLInputElement>('#xn').focus();
   });
-  $('#xp').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') $('#xa').click(); });
+  xpInp.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') $('#xa').click(); });
   document.querySelectorAll<HTMLElement>('[data-q]').forEach((b) => (b.onclick = () => { rows.splice(Number(b.dataset.q), 1); K.ok[i] = false; paso2(); }));
   const kok = document.getElementById('kok') as HTMLInputElement | null; if (kok) kok.onchange = () => { K.ok[i] = kok.checked; };
 
-  const tfile = document.getElementById('tfile') as HTMLInputElement | null;
-  if (tfile) tfile.onchange = () => { const f = tfile.files?.[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { $<HTMLTextAreaElement>('#tt').value = String(rd.result ?? ''); }; rd.readAsText(f); };
   const tl = document.getElementById('tl');
   if (tl) tl.onclick = protegido(() => {
     const txt = $<HTMLTextAreaElement>('#tt').value; const filas = leerTabla(txt);
     exigir(filas.length, 'No encontré filas válidas'); exigir(sumar || rows.length + filas.length <= l.cabezas, `Con esa tabla pasaría de las ${l.cabezas} cabezas`);
-    cerrarTabla(); K.tabla = { i, texto: txt, filas }; paso2();
-  });
+    cerrarTabla(); K.tabla = { i, texto: txt, filas }; K.metodo = 'texto'; paso2();
+  }, '#texto-err');
+  const tfile = document.getElementById('tfile') as HTMLInputElement | null;
+  if (tfile) tfile.onchange = () => {
+    const file = tfile.files?.[0]; tfile.value = ''; if (!file) return;
+    const err = document.getElementById('csv-err'); if (err) err.textContent = '';
+    const rd = new FileReader();
+    rd.onload = () => {
+      try {
+        const txt = String(rd.result ?? ''), filas = leerTabla(txt);
+        exigir(filas.length, 'No encontré filas válidas'); exigir(sumar || rows.length + filas.length <= l.cabezas, `Con esa tabla pasaría de las ${l.cabezas} cabezas`);
+        cerrarTabla(); K.tabla = { i, texto: txt, filas }; K.metodo = 'csv'; paso2();
+      } catch (e) { if (err) { err.textContent = (e as Error).message; err.scrollIntoView({ block: 'center' }); } }
+    };
+    rd.readAsText(file);
+  };
   const tcam = document.getElementById('tcam') as HTMLInputElement | null;
   if (tcam) tcam.onchange = async () => {
     const file = tcam.files?.[0]; tcam.value = '';
@@ -255,7 +351,7 @@ function paso2() {
         tachadas: Math.max(0, Math.round(numeroONull(d?.tachadas) ?? 0)),
         notas: String(d?.notas ?? '').trim(),
         proveedor: [d?.proveedor, d?.modelo].filter(Boolean).map(String).join(' · ') || 'IA' };
-      paso2();
+      K.metodo = 'foto'; paso2();
     } catch (e) {
       if (err) { err.textContent = (e as Error).message || 'No se pudo leer la planilla'; err.scrollIntoView({ block: 'center' }); }
       if (boton) { boton.textContent = textoBoton; boton.style.pointerEvents = ''; boton.style.opacity = ''; }
@@ -307,12 +403,13 @@ function paso2() {
     }, '#trev .err');
   }
   $('#atras').onclick = () => { K.paso = 1; paso1(); };
+  const editar = document.getElementById('editar');
+  if (editar) editar.onclick = () => { K.paso = 1; paso1(); };
   $('#gc').onclick = protegido(async () => {
     exigir(!K.tabla?.filas, 'Hay una tabla sin agregar: agréguela o cancélela');
-    const xn = ($('#xn') as HTMLInputElement | null)?.value.trim(), xp = ($('#xp') as HTMLInputElement | null)?.value.trim();
-    exigir(!xn && !xp, 'Hay un animal escrito sin agregar: toque "Agregar y seguir con otro" o borre los campos');
+    exigir(!K.borrador.n.trim() && !K.borrador.peso.trim(), 'Hay un animal escrito sin agregar: toque "Agregar a la lista" o borre los campos');
     await guardar();
-  });
+  }, '#errg');
 }
 
 async function guardar() {
