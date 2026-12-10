@@ -50,7 +50,10 @@ const I = {
   nube: ico('<path d="m414-280 226-226-58-58-169 169-84-84-57 57 142 142ZM260-160q-91 0-155.5-63T40-377q0-78 47-139t123-78q25-92 100-149t170-57q117 0 198.5 81.5T760-520q69 8 114.5 59.5T920-340q0 75-52.5 127.5T740-160H260Zm0-80h480q42 0 71-29t29-71q0-42-29-71t-71-29h-60v-80q0-83-58.5-141.5T480-720q-83 0-141.5 58.5T280-520h-20q-58 0-99 41t-41 99q0 58 41 99t99 41Zm220-240Z"/>'),
   nubeSube: ico('<path d="M260-160q-91 0-155.5-63T40-377q0-78 47-139t123-78q25-92 100-149t170-57q117 0 198.5 81.5T760-520q69 8 114.5 59.5T920-340q0 75-52.5 127.5T740-160H520q-33 0-56.5-23.5T440-240v-206l-64 62-56-56 160-160 160 160-56 56-64-62v206h220q42 0 71-29t29-71q0-42-29-71t-71-29h-60v-80q0-83-58.5-141.5T480-720q-83 0-141.5 58.5T280-520h-20q-58 0-99 41t-41 99q0 58 41 99t99 41h100v80H260Zm220-280Z"/>'),
   nubeOff: ico('<path d="M792-56 686-160H260q-92 0-156-64T40-380q0-77 47.5-137T210-594q3-8 6-15.5t6-16.5L56-792l56-56 736 736-56 56ZM260-240h346L284-562q-2 11-3 21t-1 21h-20q-58 0-99 41t-41 99q0 58 41 99t99 41Zm185-161Zm419 191-58-56q17-14 25.5-32.5T840-340q0-42-29-71t-71-29h-60v-80q0-83-58.5-141.5T480-720q-27 0-52 6.5T380-693l-58-58q35-24 74.5-36.5T480-800q117 0 198.5 81.5T760-520q69 8 114.5 59.5T920-340q0 39-15 72.5T864-210ZM593-479Z"/>'),
-  alerta: ico('<path d="m40-120 440-760 440 760H40Zm138-80h604L480-720 178-200Zm330.5-51.5Q520-263 520-280t-11.5-28.5Q497-320 480-320t-28.5 11.5Q440-297 440-280t11.5 28.5Q463-240 480-240t28.5-11.5ZM440-360h80v-200h-80v200Zm40-100Z"/>') };
+  alerta: ico('<path d="m40-120 440-760 440 760H40Zm138-80h604L480-720 178-200Zm330.5-51.5Q520-263 520-280t-11.5-28.5Q497-320 480-320t-28.5 11.5Q440-297 440-280t11.5 28.5Q463-240 480-240t28.5-11.5ZM440-360h80v-200h-80v200Zm40-100Z"/>'),
+  ojo: ico('<path d="M607.5-372.5Q660-425 660-500t-52.5-127.5Q555-680 480-680t-127.5 52.5Q300-575 300-500t52.5 127.5Q405-320 480-320t127.5-52.5Zm-204-51Q372-455 372-500t31.5-76.5Q435-608 480-608t76.5 31.5Q588-545 588-500t-31.5 76.5Q525-392 480-392t-76.5-31.5ZM214-281.5Q94-363 40-500q54-137 174-218.5T480-800q146 0 266 81.5T920-500q-54 137-174 218.5T480-200q-146 0-266-81.5ZM480-500Zm207.5 160.5Q782-399 832-500q-50-101-144.5-160.5T480-720q-113 0-207.5 59.5T128-500q50 101 144.5 160.5T480-280q113 0 207.5-59.5Z"/>'),
+  ojoOff: ico('<path d="m644-428-58-58q9-47-27-88t-93-32l-58-58q17-8 34.5-12t37.5-4q75 0 127.5 52.5T660-500q0 20-4 37.5T644-428Zm128 126-58-56q38-29 67.5-63.5T832-500q-50-101-143.5-160.5T480-720q-29 0-57 4t-55 12l-62-62q41-17 84-25.5t90-8.5q151 0 269 83.5T920-500q-23 59-60.5 109.5T772-302Zm20 246L624-222q-35 11-70.5 16.5T480-200q-151 0-269-83.5T40-500q21-53 53-98.5t73-81.5L56-792l56-56 736 736-56 56ZM222-624q-29 26-53 57t-41 67q50 101 143.5 160.5T480-280q20 0 39-2.5t39-5.5l-36-38q-11 3-21 4.5t-21 1.5q-75 0-127.5-52.5T300-500q0-11 1.5-21t4.5-21l-84-82Zm319 93Zm-151 75Z"/>'),
+  offline: ico('<path d="M320-280h320v-80H320v80Zm118-120 226-226-57-55-169 169-86-86-56 56 142 142Zm42 320q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z"/>') };
 
 let toastT: number;
 function toast(m: string, deshacer?: () => void | Promise<void>) {
@@ -187,12 +190,70 @@ C.ir = ir as any; C.toast = toast; C.pintar = () => pintar(); C.cargar = () => c
 async function pantallaIngreso(msg = '') {
   pintarTopbar();
   $('nav').innerHTML = '';
-  $('#vista').innerHTML = `<h1>Ganado en Finca</h1><p class="sub">Ingrese con su correo. La primera vez necesita señal.</p>
-  <form id="login" class="card"><label for="em">Correo</label><input id="em" type="email" autocomplete="username" required>
-  <label for="pw">Contraseña</label><input id="pw" type="password" autocomplete="current-password" required>
-  <div class="err" role="alert">${esc(msg)}</div><button class="pri" type="submit">Ingresar</button></form>`;
+  const barra = document.getElementById('barra');
+  if (barra) barra.hidden = true;
+  document.body.classList.add('login-activo');
+  const oscuro = document.documentElement.dataset.tema === 'oscuro' || (!document.documentElement.dataset.tema && matchMedia('(prefers-color-scheme: dark)').matches);
+  const enLinea = navigator.onLine;
+  $('#vista').innerHTML = `<div class="login">
+  <header class="login-barra">
+    <span class="sub">Control ganadero · PWA</span>
+    <div class="login-acciones">
+      <button type="button" class="icono-boton" data-tema-login aria-label="Cambiar tema claro u oscuro" title="Cambiar tema">${oscuro ? I.sol : I.luna}</button>
+      <span class="chip-estado" role="status">${enLinea ? I.nube : I.nubeOff}<span>${enLinea ? 'En línea' : 'Sin señal'}</span></span>
+    </div>
+  </header>
+  <main class="login-centro">
+    <section class="login-marca">
+      <p class="kicker">Gestión de fincas</p>
+      <h1>GanApp</h1>
+      <p class="sub">Ganado en finca · inventario y cuentas al día</p>
+    </section>
+    <section class="card login-card" aria-label="Formulario de acceso">
+      <h2>Iniciar sesión</h2>
+      <p class="sub">Ingresa con tu cuenta de finca</p>
+      <form id="login">
+        <label for="em">Correo electrónico</label><input id="em" type="email" inputmode="email" autocomplete="username" placeholder="correo@tufinca.com" required>
+        <label for="pw">Contraseña</label>
+        <div class="campo-pw"><input id="pw" type="password" autocomplete="current-password" placeholder="••••••••" required><button type="button" class="ver-pw" data-ver-pw aria-label="Mostrar contraseña" title="Mostrar contraseña">${I.ojo}</button></div>
+        <div class="login-recuperar"><button type="button" class="enlace" data-recuperar>Recuperar contraseña</button></div>
+        <div class="err" role="alert">${esc(msg)}</div>
+        <div id="aviso-login" class="bien" role="status" hidden></div>
+        <button class="pri" type="submit">Ingresar a la finca</button>
+      </form>
+      <div class="login-offline">${I.offline}<p>La primera vez necesitas señal para descargar los datos. Luego podrás trabajar sin internet desde el celular.</p></div>
+    </section>
+  </main>
+  <footer class="login-pie"><p class="sub">Acceso por roles · Propietario, Administrador, Operario y Consulta</p></footer>
+  </div>`;
+
+  const temaBtn = $('[data-tema-login]');
+  temaBtn.onclick = () => {
+    const antesOscuro = document.documentElement.dataset.tema === 'oscuro' || (!document.documentElement.dataset.tema && matchMedia('(prefers-color-scheme: dark)').matches);
+    setTema(antesOscuro ? 'claro' : 'oscuro');
+    temaBtn.innerHTML = document.documentElement.dataset.tema === 'oscuro' ? I.sol : I.luna;
+  };
+  const pw = $<HTMLInputElement>('#pw'), ver = $('[data-ver-pw]');
+  ver.onclick = () => {
+    const oculto = pw.type === 'password';
+    pw.type = oculto ? 'text' : 'password';
+    ver.innerHTML = oculto ? I.ojoOff : I.ojo;
+    ver.setAttribute('aria-label', oculto ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    ver.setAttribute('title', oculto ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    pw.focus();
+  };
+  const aviso = $('#aviso-login');
+  $('[data-recuperar]').onclick = async () => {
+    const em = $<HTMLInputElement>('#em').value.trim();
+    aviso.hidden = false;
+    if (!em) { aviso.className = 'aviso'; aviso.textContent = 'Escriba su correo y vuelva a tocar «Recuperar contraseña».'; $<HTMLInputElement>('#em').focus(); return; }
+    aviso.className = 'bien'; aviso.textContent = 'Enviando el enlace…';
+    const { error } = await supabase.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname }).catch(() => ({ error: true }));
+    aviso.className = error ? 'aviso' : 'bien';
+    aviso.textContent = error ? 'No se pudo enviar el enlace. Revise la conexión e intente de nuevo.' : `Le enviamos un enlace a ${em}. Revise también la carpeta de spam.`;
+  };
   $<HTMLFormElement>('#login').onsubmit = async (e) => {
-    e.preventDefault(); const err = $('#login .err'); err.textContent = 'Ingresando…';
+    e.preventDefault(); aviso.hidden = true; const err = $('#login .err'); err.textContent = 'Ingresando…';
     const { data, error } = await supabase.auth.signInWithPassword({ email: $<HTMLInputElement>('#em').value.trim(), password: $<HTMLInputElement>('#pw').value });
     if (error || !data.user) { err.textContent = esRed(error) ? 'Sin señal: la primera vez necesita internet.' : 'Correo o contraseña incorrectos.'; return; }
     const { data: mi, error: e2 } = await supabase.from('miembros').select('organizacion_id, rol, activo, organizaciones(nombre)').eq('user_id', data.user.id).eq('activo', true);
@@ -221,6 +282,7 @@ async function pantallaIngreso(msg = '') {
 const campoOrg = () => `<label for="ino">Nombre de su ganadería</label><input id="ino" placeholder="Ej. Ganadería El Roble"><label for="inf">Primera finca</label><input id="inf" placeholder="Ej. San Carlos"><div class="err" id="err-org-init" role="alert"></div><button class="pri" id="org-crear">Crear mi ganadería</button>`;
 
 async function entrar(primera: boolean) {
+  document.body.classList.remove('login-activo');
   $('#vista').innerHTML = `<p class="sub">${primera ? 'Descargando los datos de la ganadería…' : 'Abriendo…'}</p>`;
   if (primera) { const r = await sincronizar(); if (r.error || r.sinRed) { C.S = S = null; await meta.set('sesion', undefined); return pantallaIngreso(r.error ? 'No se pudieron descargar los datos: ' + r.error : 'Sin señal: la primera vez necesita internet.'); } }
   await cargar(); ir('inicio');
@@ -231,6 +293,7 @@ async function refrescar() { await cargar(); if (!document.activeElement || !(do
 // ---------- pintar ----------
 async function pintar() {
   if (!S || !M) return;
+  document.body.classList.remove('login-activo');
   pintarTopbar();
   const marca = ({ animal: 'buscar', lote: 'lotes', manejo: 'lotes', ventas: 'vender', venta: 'vender', compra: 'comprar',
     movimientos: 'inicio', bajas: 'mas', traslados: 'mas', gastos: 'mas', registros: 'mas', config: 'mas', colores: 'mas', cambios: 'mas', usuarios: 'mas', informe: 'mas' } as Record<string, string>)[V.p] ?? V.p;
@@ -309,10 +372,13 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
       ${fincas.length > 1 ? `<label for="bf">Finca</label><select id="bf"><option value="">Todas</option>${fincas.map((x) => `<option value="${esc(x.id)}" ${f.finca === x.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}
     </details>
     <div id="res"></div>`;
+    // Diferencia contra el peso de compra: verde si ganó, rojo si perdió.
+    const deltaDe = (a: AnimalV) => {
+      const pes = ult.get(a.id), dif = pes && a.pesoIngreso ? pes.kg - a.pesoIngreso : 0;
+      return dif ? `<span class="delta ${dif > 0 ? 'pos' : 'neg'}">${dif > 0 ? '+' : '−'}${kgs(Math.abs(dif))}</span>` : '';
+    };
     const destacado = (a: AnimalV) => {
-      const pes = ult.get(a.id), grupo = grupoDeAnimal(a.id)?.nombre;
-      const dif = pes && a.pesoIngreso ? pes.kg - a.pesoIngreso : 0;
-      const delta = dif ? `${dif > 0 ? '+' : '−'}${kgs(Math.abs(dif))}` : '';
+      const grupo = grupoDeAnimal(a.id)?.nombre;
       return `<section class="ficha ficha-rapida" aria-label="Ficha rápida del animal">
       <div class="ficha-cab">
         <span class="pelaje" aria-hidden="true" style="--ca:${imagenColor(a.color)}"></span>
@@ -321,14 +387,14 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
           <p class="ficha-linea">${esc(a.color)} · ${esc(a.lote)}</p>
           <p class="sub">${grupo ? 'Manejo: ' + esc(String(grupo)) : 'Ingreso'} · ${esc(fechaTexto(a.fechaCompra ?? ''))}</p>
         </div>
-        <div class="ficha-peso"><b>${kgs(pesoDe(a))}</b>${delta ? `<span class="delta">${delta}</span>` : ''}</div>
+        <div class="ficha-peso"><b>${kgs(pesoDe(a))}</b>${deltaDe(a)}</div>
       </div>
       <button class="pri" data-a="${esc(a.id)}">${V.pesar ? 'Registrar nuevo pesaje' : 'Ver ficha completa'}</button>
     </section>`;
     };
     const resultado = (a: AnimalV) => {
       const pes = ult.get(a.id);
-      return `<button class="fila fila-animal fila-busqueda" data-a="${esc(a.id)}" style="--ca:${imagenColor(a.color)}"><span class="busq-izq"><span class="arete">${esc(a.numero)}</span><span class="sub">${esc(a.cat)} · ${esc(a.color)} · ${esc(a.lote)}</span></span><b class="n">${kgs(pes?.kg ?? a.pesoIngreso)}</b></button>`;
+      return `<button class="fila fila-coincidencia" data-a="${esc(a.id)}"><span class="pelaje" aria-hidden="true" style="--ca:${imagenColor(a.color)}"></span><span class="coincidencia-datos"><b class="chapeta-linea">Chapeta ${esc(a.numero)}</b><span class="sub">${esc(a.cat)} · ${esc(a.color)} · ${esc(a.lote)}</span></span><span class="coincidencia-peso"><b>${kgs(pes?.kg ?? a.pesoIngreso)}</b>${deltaDe(a)}</span></button>`;
     };
     const res = () => {
       const lista = f.color === '*' ? disp.filter((a) => !rap.includes(a.color)) : disp;
@@ -359,7 +425,7 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
         <div class="ficha-datos">
           <div class="ficha-chapeta"><span class="arete">${esc(a.numero)}</span><span class="tag">${esc(a.cat)}</span></div>
           <p class="ficha-linea">${esc(a.color)} · ${esc(a.lote)}</p>
-          <p class="sub">${esc(m.fincaNombre(a.fincaId))} · Ingreso ${esc(a.fechaCompra ?? 'sin fecha')}${dias ? ` · ${dias} días` : ''}</p>
+          <p class="sub">${esc(m.fincaNombre(a.fincaId))} · Ingreso ${esc(fechaTexto(a.fechaCompra ?? ''))}${dias ? ` · ${dias} días` : ''}</p>
         </div>
         <div class="ficha-peso"><b>${u ? kgs(u.kg) : '—'}</b><span>${u ? 'último peso' : 'sin pesajes'}</span></div>
       </div>
@@ -392,10 +458,10 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
 
   async lotes() {
     const m = M!;
-    const por = new Map<string, { nombre: string; fecha: string; comp: number; disp: number; valor: number; kg: number; conCh: number; sinCh: number; cats: Set<string> }>();
+    const por = new Map<string, { nombre: string; fecha: string; comp: number; disp: number; valor: number; conCh: number; sinCh: number; cats: Set<string> }>();
     for (const d of m.detalles) {
-      const x = por.get(d.loteId) ?? { nombre: d.lote, fecha: d.fecha, comp: 0, disp: 0, valor: 0, kg: 0, conCh: 0, sinCh: 0, cats: new Set<string>() };
-      x.comp += d.comprados; x.disp += d.saldo.disponibles; x.valor += d.saldo.valor; x.kg += Number(d.kg) || 0;
+      const x = por.get(d.loteId) ?? { nombre: d.lote, fecha: d.fecha, comp: 0, disp: 0, valor: 0, conCh: 0, sinCh: 0, cats: new Set<string>() };
+      x.comp += d.comprados; x.disp += d.saldo.disponibles; x.valor += d.saldo.valor;
       x.conCh += Number(d.conChapeta) || 0; x.sinCh += Number(d.saldo.sinChapeta) || 0; x.cats.add(d.cat);
       por.set(d.loteId, x);
     }
@@ -417,8 +483,8 @@ const PANTALLAS: Record<string, () => Promise<void> | void> = {
     $('#vista').innerHTML = `<div class="paso-cab"><div><h1>Lotes</h1></div><span class="pastilla">${nf.format(totalDisp)} cabezas activas</span></div>
     <div class="segmento dos-cols" role="tablist"><button type="button" role="tab" aria-selected="true" class="on">Compras (${l.length})</button><button type="button" role="tab" data-ir="manejo">De manejo</button></div>
     <div class="chips" style="margin-top:4px"><button data-ag="0" class="${V.agotados ? '' : 'on'}">Con inventario</button><button data-ag="1" class="${V.agotados ? 'on' : ''}">Todos</button></div>
-    <label>Ordenar por</label><div class="chips">${opt('fecha', 'Fecha')}${opt('nombre', 'Nombre')}${opt('cantidad', 'Cantidad')}${opt('categoria', 'Categoría')}</div>
-    ${l.map(([id, x]) => { const cats = [...x.cats].sort(catOrden); return `<article class="card lote-card"><div class="lote-cab"><div><b>${esc(x.nombre)}</b><p class="sub">${esc(x.fecha)} · ${nf.format(x.conCh)} con chapeta${x.sinCh ? ` · ${nf.format(x.sinCh)} sin chapeta` : ''}</p></div><span class="mono">${x.kg ? kgs(x.kg) : '—'}</span></div><div class="lote-valor"><span class="sub">Valor disponible</span><b>${plata(x.valor)}</b></div><div class="lote-pie"><span class="sub">${nf.format(x.disp)} disponibles${cats.length ? ' · ' : ''}<span class="tags">${cats.map((c) => `<span class="tag">${esc(c)}</span>`).join('')}</span></span><button type="button" class="mini-btn" data-l="${esc(id)}">Ver chapetas</button></div></article>`; }).join('') || '<p class="sub">No hay lotes.</p>'}`;
+    <div class="orden-lotes"><label>Ordenar por</label><div class="chips">${opt('fecha', 'Fecha')}${opt('nombre', 'Nombre')}${opt('cantidad', 'Cantidad')}${opt('categoria', 'Categoría')}</div></div>
+    ${l.map(([id, x]) => { const cats = [...x.cats].sort(catOrden); return `<article class="card lote-card"><div class="lote-cab"><div><b>${esc(x.nombre)}</b><p class="sub">${esc(x.fecha)} · ${nf.format(x.conCh)} con chapeta${x.sinCh ? ` · ${nf.format(x.sinCh)} sin chapeta` : ''}</p></div><span class="mono">${nf.format(x.comp)} cab</span></div><div class="lote-valor"><span class="sub">Valor disponible</span><b>${plata(x.valor)}</b></div><div class="lote-pie"><span class="sub">${nf.format(x.disp)} disponibles${cats.length ? ' · ' : ''}<span class="tags">${cats.map((c) => `<span class="tag">${esc(c)}</span>`).join('')}</span></span><button type="button" class="mini-btn" data-l="${esc(id)}">Ver chapetas</button></div></article>`; }).join('') || '<p class="sub">No hay lotes.</p>'}`;
   },
 
   async lote() {

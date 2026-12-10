@@ -130,6 +130,36 @@ input:focus,select:focus,textarea:focus{border-color:var(--soft2);box-shadow:var
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;border-color:var(--soft2);box-shadow:var(--ring)}
 select{appearance:none;-webkit-appearance:none;padding-right:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23717972' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:18px}
 
+/* ===== Ingreso ===== */
+body.login-activo .wrap{padding-bottom:16px}
+.login{width:100%;max-width:430px;margin:0 auto;min-height:calc(100vh - 32px);min-height:calc(100dvh - 32px);display:flex;flex-direction:column;gap:24px;justify-content:space-between}
+.login-barra{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.login-barra .sub{font-size:.76rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.login-acciones{display:flex;align-items:center;gap:6px;flex:none}
+.login-centro{display:flex;flex-direction:column;justify-content:center;gap:24px;flex:1;padding:8px 0}
+/* Silueta del toro del inicio, teñida con el mint del tema. */
+.login-marca{position:relative;isolation:isolate;padding:8px 4px 14px}
+.login-marca::after{content:"";position:absolute;z-index:-1;right:-10px;top:-8px;width:208px;height:136px;background:var(--mint);-webkit-mask-image:url("silueta-toro.png");mask-image:url("silueta-toro.png");-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:right top;mask-position:right top;-webkit-mask-size:contain;mask-size:contain;opacity:.18;pointer-events:none}
+.login-marca h1{font-size:2rem;margin:2px 0 4px}
+.login-marca .sub{margin:0;max-width:20rem}
+.login-card{padding:20px;margin:0;border-radius:20px}
+.login-card h2{margin:0;font-size:1.15rem}
+.login-card>.sub{margin:2px 0 16px}
+.login-card label:first-of-type{margin-top:0}
+.campo-pw{position:relative;display:flex;align-items:center}
+.campo-pw input{padding-right:48px}
+.ver-pw{position:absolute;right:4px;width:40px;min-width:40px;height:40px;min-height:40px;padding:0;border:0;background:none;color:var(--sub);border-radius:10px;box-shadow:none}
+.ver-pw svg{width:20px;height:20px}
+@media (hover:hover){.ver-pw:hover{background:var(--card3);border-color:transparent;box-shadow:none}}
+.login-recuperar{display:flex;justify-content:flex-end;margin:2px 0 0}
+.login-recuperar .enlace{margin:0;min-height:32px;font-size:.78rem}
+.login-card .err{margin:4px 0 8px}
+.login-offline{display:flex;align-items:flex-start;gap:10px;border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+.login-offline svg{width:18px;height:18px;flex:none;color:var(--mint);margin-top:2px}
+.login-offline p{margin:0;font-size:.8rem;color:var(--sub);line-height:1.45}
+.login-pie{text-align:center}
+.login-pie .sub{margin:0;font-size:.78rem}
+
 /* ===== Búsqueda ===== */
 .campo-busqueda{position:relative;display:flex;align-items:center}
 .campo-busqueda input{min-height:48px;padding-left:42px;padding-right:52px;font-family:var(--font-mono);letter-spacing:-.01em}
@@ -150,10 +180,16 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background-ima
 .ficha-rapida .pri{margin-top:0}
 /* Muestra visual del pelaje (mismo patrón que la franja de las filas). */
 .pelaje{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background-image:var(--ca);background-size:cover;background-position:center;flex:none}
-.fila-busqueda{padding:12px}
-.fila-busqueda .busq-izq{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
-.fila-busqueda .busq-izq .sub{font-size:.75rem}
-.fila-busqueda b.n{font-family:var(--font-mono);font-weight:600}
+/* Otras coincidencias: tarjeta con muestra de pelaje y chapeta mono. */
+.fila-coincidencia{padding:10px 12px;gap:12px}
+.fila-coincidencia>.pelaje{width:36px;height:36px;border-radius:8px;flex:none}
+.coincidencia-datos{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.coincidencia-datos .sub{font-size:.75rem}
+.chapeta-linea{font-family:var(--font-mono);font-weight:600;font-size:.92rem;color:var(--chapeta)}
+.coincidencia-peso{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none}
+.coincidencia-peso b{font-family:var(--font-mono);font-weight:650;white-space:nowrap;color:var(--fg)}
+.coincidencia-peso .delta{font-size:.72rem;line-height:1.1;color:var(--chapeta);font-family:var(--font-mono);font-weight:650}
+.coincidencia-peso .delta.neg{color:var(--bad)}
 
 /* ===== Filas y animales ===== */
 .fila{display:flex;gap:11px;align-items:center;width:100%;text-align:left;margin-bottom:8px;box-shadow:none;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:11px 12px;color:var(--fg)}
@@ -181,10 +217,11 @@ details.animal summary .n{margin-left:auto}details.animal summary>span:nth-child
 .ficha-chapeta .arete{font-size:1.5rem;padding:0}
 .ficha-datos{display:flex;flex-direction:column;gap:2px;min-width:0}
 .ficha-linea{font-weight:650;margin:6px 0 0}
-.ficha-peso{text-align:right;flex:none}
+.ficha-peso{text-align:right;flex:none;display:flex;flex-direction:column;align-items:flex-end}
 .ficha-peso b{font-family:var(--font-display);font-size:1.35rem;display:block}
 .ficha-peso span{font-size:.75rem;color:var(--sub)}
-.ficha-peso .delta{color:var(--chapeta);font-weight:650;font-family:var(--font-mono)}
+.ficha-peso .delta{color:var(--chapeta);font-weight:650;font-family:var(--font-mono);margin-top:2px}
+.ficha-peso .delta.neg{color:var(--bad)}
 .historial{display:flex;flex-direction:column;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:4px 12px;margin-bottom:10px}
 .historial .par:last-child{border-bottom:0}
 
@@ -214,11 +251,13 @@ details.animal summary .n{margin-left:auto}details.animal summary>span:nth-child
 .grupo-op>h2{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);margin:0 0 7px;padding-left:2px}
 
 /* ===== Lotes ===== */
+.orden-lotes{margin:12px 0 16px}
+.orden-lotes label{margin-bottom:7px}
 .lote-card{display:flex;flex-direction:column;gap:10px}
 .lote-cab{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .lote-cab b{font-size:.98rem;font-weight:700}
 .lote-cab .sub{margin:3px 0 0;font-size:.78rem}
-.lote-cab .mono{flex:none;color:var(--mint);font-weight:650}
+.lote-cab .mono{flex:none;color:var(--chapeta);font-weight:650}
 .lote-valor{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card3);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
 .lote-valor .sub{font-size:.74rem;text-transform:uppercase;letter-spacing:.05em}
 .lote-valor b{font-family:var(--font-mono);font-size:.9rem;font-variant-numeric:tabular-nums}
