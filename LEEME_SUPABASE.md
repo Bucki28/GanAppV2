@@ -40,7 +40,7 @@ supabase secrets set ANTHROPIC_API_KEY=...
 
 # Opcionales (estos son los valores por defecto):
 supabase secrets set VISION_PROVIDER=gemini
-supabase secrets set GEMINI_MODEL=gemini-2.5-flash
+supabase secrets set GEMINI_MODEL=gemini-3.5-flash-lite
 supabase secrets set ANTHROPIC_MODEL=claude-sonnet-4-20250514
 ```
 

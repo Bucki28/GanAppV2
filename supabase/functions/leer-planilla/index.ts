@@ -8,7 +8,7 @@
 //   supabase secrets set GEMINI_API_KEY=...
 //   supabase secrets set ANTHROPIC_API_KEY=...
 // Opcionales:
-//   VISION_PROVIDER=gemini|claude   GEMINI_MODEL=gemini-2.5-flash   ANTHROPIC_MODEL=claude-sonnet-4-20250514
+//   VISION_PROVIDER=gemini|claude   GEMINI_MODEL=gemini-3.5-flash-lite   ANTHROPIC_MODEL=claude-sonnet-4-20250514
 //
 // Despliegue:
 //   supabase functions deploy leer-planilla
@@ -104,7 +104,7 @@ async function transcribir(b64: string, mime: string) {
 
   if (proveedor === 'gemini') {
     if (!gemini) throw new Error('Falta configurar el secreto GEMINI_API_KEY');
-    const modelo = Deno.env.get('GEMINI_MODEL') ?? 'gemini-2.5-flash';
+    const modelo = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite';
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${gemini}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -117,7 +117,13 @@ async function transcribir(b64: string, mime: string) {
       }),
     });
     const j: any = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(`Gemini: ${j?.error?.message ?? res.status}`);
+    if (!res.ok) {
+      const msg = String(j?.error?.message ?? res.status);
+      if (j?.error?.status === 'NOT_FOUND' || (/no longer available/i.test(msg) && /model/i.test(msg))) {
+        throw new Error(`El modelo de Gemini configurado (${modelo}) ya no está disponible para su llave. Cambie el secreto GEMINI_MODEL en Supabase (por ejemplo: gemini-3.5-flash-lite).`);
+      }
+      throw new Error(`Gemini: ${msg}`);
+    }
     const texto = (j?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? '').join('');
     if (!texto) throw new Error('Gemini no devolvió texto');
     return { texto, proveedor: 'gemini', modelo };
